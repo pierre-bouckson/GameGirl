@@ -20,7 +20,7 @@
 
 typedef enum {
     STORAGE_EASY = 0,       /* mode facile : 1 = actif */
-    STORAGE_MUTE,           /* son coupé : 1 = muet */
+    STORAGE_MUTE,           /* ancien son coupé (1 = muet), lu seulement si STORAGE_VOLUME est vide */
     STORAGE_BACKLIGHT,      /* luminosité 1..10 */
     STORAGE_BEST_FLAPPY,
     STORAGE_BEST_TETRIS,
@@ -31,6 +31,7 @@ typedef enum {
     STORAGE_BEST_KART_T2,   /* obsolète (Turbo Kart, Dunes Dorées) : ne plus utiliser */
     STORAGE_BEST_FILOU,     /* Filou, meilleur score */
     STORAGE_FILOU_LEVEL,    /* obsolète (Filou à 6 niveaux), repris par STORAGE_FILOU_PROGRESS */
+    STORAGE_VOLUME,         /* volume du buzzer 0..3 (0 = muet), remplace STORAGE_MUTE */
     STORAGE_FILOU_PROGRESS, /* Filou, dernier niveau débloqué sur 32 (0 = 1-1) */
     STORAGE_FILOU_STARS1,   /* Filou, 1re étoile de chaque niveau : bit n = niveau n, inversé */
     STORAGE_FILOU_STARS2,   /* (inversé pour qu'un mot plein ne se confonde pas avec STORAGE_EMPTY) */

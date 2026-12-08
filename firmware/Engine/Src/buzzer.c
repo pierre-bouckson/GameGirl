@@ -8,7 +8,13 @@
 #define TICK_HZ 1000000UL
 
 static TIM_HandleTypeDef htim12;
-static volatile bool muted = false;
+static volatile uint8_t volume = BUZZER_VOLUME_MAX;
+static uint8_t last_volume = BUZZER_VOLUME_MAX;   /* rétabli en quittant le mode muet */
+
+/* Rapport cyclique par volume, en diviseur de la période : 1/2 = 50 % (le plus
+ * fort), puis 1/8 (~12 %) et 1/25 (4 %). Le fondamental du son suit à peu
+ * près sin(pi x rapport) : environ -8 dB et -18 dB sous le maximum. */
+static const uint8_t duty_div[BUZZER_VOLUME_MAX + 1] = {0, 25, 8, 2};
 
 /* Mélodie en cours, partagée avec l'interruption SysTick */
 static const note_t *volatile melody = 0;
@@ -29,14 +35,14 @@ const note_t SND_WIN[]    = {{1568, 100}, {2093, 100}, {2637, 100}, {3136, 300},
 
 static void output(uint16_t freq)
 {
-    if (freq == 0 || muted)
+    if (freq == 0 || volume == 0)
     {
         __HAL_TIM_SET_COMPARE(&htim12, TIM_CHANNEL_1, 0);
         return;
     }
     uint32_t period = TICK_HZ / freq;
     __HAL_TIM_SET_AUTORELOAD(&htim12, period - 1);
-    __HAL_TIM_SET_COMPARE(&htim12, TIM_CHANNEL_1, period / 2);   /* 50 % au maximum */
+    __HAL_TIM_SET_COMPARE(&htim12, TIM_CHANNEL_1, period / duty_div[volume]);
     /* ARR et CCR sont préchargés : l'UG les applique tout de suite et remet le
      * compteur à 0, sinon il pourrait dépasser le nouvel ARR et tourner 65 ms */
     htim12.Instance->EGR = TIM_EGR_UG;
@@ -77,26 +83,43 @@ void buzzer_init(void)
     HAL_TIM_PWM_ConfigChannel(&htim12, &oc, TIM_CHANNEL_1);
     HAL_TIM_PWM_Start(&htim12, TIM_CHANNEL_1);
 
-    muted = (storage_get(STORAGE_MUTE) == 1);   /* jamais écrit = son actif */
+    uint32_t v = storage_get(STORAGE_VOLUME);
+    if (v == STORAGE_EMPTY || v > BUZZER_VOLUME_MAX)
+        v = (storage_get(STORAGE_MUTE) == 1) ? 0 : BUZZER_VOLUME_MAX;   /* ancien réglage oui / non */
+    volume = (uint8_t)v;
 }
 
-/* ---- Mode muet ------------------------------------------------------------- */
+/* ---- Volume ---------------------------------------------------------------- */
+
+void buzzer_set_volume(uint8_t v)
+{
+    if (v > BUZZER_VOLUME_MAX)
+        v = BUZZER_VOLUME_MAX;
+    volume = v;
+    if (v > 0)
+        last_volume = v;
+    else
+        buzzer_stop();
+}
+
+uint8_t buzzer_volume(void)
+{
+    return volume;
+}
 
 void buzzer_set_mute(bool mute)
 {
-    muted = mute;
-    if (mute)
-        buzzer_stop();
+    buzzer_set_volume(mute ? 0 : last_volume);
 }
 
 bool buzzer_muted(void)
 {
-    return muted;
+    return volume == 0;
 }
 
 void buzzer_save(void)
 {
-    storage_set(STORAGE_MUTE, muted ? 1 : 0);
+    storage_set(STORAGE_VOLUME, volume);
 }
 
 /* ---- Lecture --------------------------------------------------------------- */
