@@ -25,7 +25,7 @@ Réglages conseillés : PLA ou PETG, couches de 0,2 mm (0,12 pour les capuchons)
 ## Visserie et batterie
 
 - 6 vis **M2.5 × 20 à tête bombée** (ISO 7045 ou ISO 7380), tête Ø ≤ 5,4 mm et hauteur ≤ 2 mm, et 6 **écrous M2.5** (ISO 4032, 5 mm sur plats, 2 mm d'épaisseur).
-  Les vis entrent par la face avant (lamage Ø 5,6 × 2), traversent la colonnette avant, le PCB et la colonnette arrière, et se serrent dans un écrou logé dans un 6 pans au dos de la coque arrière (5,4 sur plats, 2,4 de profondeur). Les colonnettes arrière ne travaillent plus qu'en compression : Ø 6 au contact du PCB, Ø 8 en dessous.
+  Les vis entrent par la face avant (lamage Ø 5,6 × 2), traversent la colonnette avant (Ø 10, paroi de 3,5 mm autour de la vis, soudée à la paroi latérale ; seul un pied Ø 6 de 1 mm touche le PCB), le PCB et la colonnette arrière, et se serrent dans un écrou logé dans un 6 pans au dos de la coque arrière (5,4 sur plats, 2,4 de profondeur). Les colonnettes arrière ne travaillent plus qu'en compression : Ø 6 au contact du PCB, Ø 8 en dessous.
 - Batterie : LiPo **503450, 3,7 V, environ 1000 mAh, avec circuit de protection et connecteur JST-PH 2,0 mm**. Logement de 53,8 × 36 × 6,2 mm, derrière la zone des commandes. Les fils sortent par l'encoche en bas à gauche, vers J2.
   - **Vérifier la polarité du connecteur avant de brancher** : + côté Y = 109,5 (repère « + » de la sérigraphie au dos). Elle varie selon les vendeurs.
   - Dimensions de référence : 50 × 34 × 5 nominal, jusqu'à 53 × 34,8 × 5,8 selon les fabricants.

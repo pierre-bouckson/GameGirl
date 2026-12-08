@@ -121,8 +121,22 @@ front = front.cut(cq.Workplane('XY').workplane(offset=Z_FACE + 0.01).center(AA_C
                   .rect(WIN[0] + 2 * WIN_CHAMF + 0.02, WIN[1] + 2 * WIN_CHAMF + 0.02).extrude(-WIN_CHAMF - 0.01, taper=45))
 
 # --- colonnettes de fixation : la vis entre par la face avant (lamage pour la tête) et traverse tout
+#     Ø6 sur 1 mm au contact du PCB (zone dégagée Ø6,2), cône à 45° vers Ø10 (paroi de 3,5 mm autour
+#     de la vis, soudée à la paroi latérale), puis évasement à 45° vers Ø13 sous la face avant
+POST_D, POST_FOOT = 10.0, 1.0
+
+
+def cone(x, y, d1, d2, z1, z2):
+    return (cq.Workplane('XY').workplane(offset=z1).center(x, -y).circle(d1 / 2)
+            .workplane(offset=z2 - z1).circle(d2 / 2).loft())
+
+
 for hx, hy in HOLES:
-    front = front.union(cyl(hx, hy, 6.0, 0.0, Z_IN + 0.01))
+    post = cyl(hx, hy, 6.0, 0.0, POST_FOOT + 0.01)
+    post = post.union(cone(hx, hy, 6.0, POST_D, POST_FOOT, POST_FOOT + (POST_D - 6.0) / 2))
+    post = post.union(cyl(hx, hy, POST_D, POST_FOOT + (POST_D - 6.0) / 2 - 0.01, Z_IN + 0.01))
+    post = post.union(cone(hx, hy, POST_D, POST_D + 3.0, Z_IN - 1.5, Z_IN + 0.01))
+    front = front.union(post.intersect(prism(0.5, -1, Z_FACE)))      # ne déborde jamais de la paroi
 for hx, hy in HOLES:
     front = front.cut(cyl(hx, hy, SCREW_D, -0.1, Z_FACE + 1))
     front = front.cut(cyl(hx, hy, HEAD_D, Z_FACE - HEAD_H, Z_FACE + 1))
@@ -144,8 +158,8 @@ for bx, by in (BTN_SEL, BTN_STA):
 # --- marquages en creux : logo + signature sous l'écran, prénom sous START / SELECT (ajouté plus bas)
 ENGRAVE = 0.5                            # profondeur des lettres
 PRENOMS = ['Gaïa', 'Elsa', 'Claire', 'Agnès', 'Faustine']
-LOGO = ('GameGirl', 5.6, 37.0, 73.8)     # texte, taille, X, Y du centre
-SIGN = ('by πR', 4.2, 43.2, 79.3)        # calé à droite sous le logo
+LOGO = ('GameGirl', 8.0, 37.0, 66.0)     # texte, taille, X, Y du centre (35 x 6 mm)
+SIGN = ('by πR', 6.0, 46.0, 74.5)        # calé à droite sous le logo (17 x 5,6 mm)
 NAME_SIZE, NAME_XY = 6.0, (37.0, 117.0)
 ASM_PRENOM = 'Gaïa'                      # prénom montré sur assemblage.step
 
