@@ -31,11 +31,13 @@ typedef enum {
     STORAGE_BEST_KART_T2,   /* obsolète (Turbo Kart, Dunes Dorées) : ne plus utiliser */
     STORAGE_BEST_FILOU,     /* Filou, meilleur score */
     STORAGE_FILOU_LEVEL,    /* obsolète (Filou à 6 niveaux), repris par STORAGE_FILOU_PROGRESS */
-    STORAGE_VOLUME,         /* volume du buzzer 0..3 (0 = muet), remplace STORAGE_MUTE */
     STORAGE_FILOU_PROGRESS, /* Filou, dernier niveau débloqué sur 32 (0 = 1-1) */
     STORAGE_FILOU_STARS1,   /* Filou, 1re étoile de chaque niveau : bit n = niveau n, inversé */
     STORAGE_FILOU_STARS2,   /* (inversé pour qu'un mot plein ne se confonde pas avec STORAGE_EMPTY) */
     STORAGE_FILOU_STARS3,
+    /* Numéro fixe, le même sur toutes les branches : les clés ajoutées
+     * ailleurs se placent avant lui sans le décaler (elles doivent rester < 24) */
+    STORAGE_VOLUME = 24,    /* volume du buzzer 0..3 (0 = muet), remplace STORAGE_MUTE */
     STORAGE_NB_KEYS
 } storage_key_t;
 
