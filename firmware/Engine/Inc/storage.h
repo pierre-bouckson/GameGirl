@@ -26,7 +26,9 @@ typedef enum {
     STORAGE_BEST_TETRIS,
     STORAGE_BEST_SNAKE,
     STORAGE_BEST_2048,
-    STORAGE_VOLUME,         /* volume du buzzer 0..3 (0 = muet), remplace STORAGE_MUTE */
+    /* Numéro fixe, le même sur toutes les branches : les clés ajoutées
+     * ailleurs se placent avant lui sans le décaler (elles doivent rester < 24) */
+    STORAGE_VOLUME = 24,    /* volume du buzzer 0..3 (0 = muet), remplace STORAGE_MUTE */
     STORAGE_NB_KEYS
 } storage_key_t;
 
