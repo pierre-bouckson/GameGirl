@@ -148,7 +148,6 @@ typedef struct {
 typedef struct {
     float move;            /* -1..1 : gauche / droite */
     uint8_t jump;          /* A tenu */
-    uint8_t run;           /* B tenu : courir (et lancer le feu à l'appui) */
     uint8_t fire;          /* front montant de B */
     uint8_t down;          /* stick vers le bas : s'accroupir */
 } finput_t;

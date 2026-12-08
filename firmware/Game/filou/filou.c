@@ -304,7 +304,6 @@ static int play_level(void)
         finput_t in = {0};
         in.move = move_axis();
         in.jump = button_a();
-        in.run = button_b();
         in.fire = press_b();
         in.down = stick_down();
         button_pressed = 0;   /* A sert à sauter pendant la partie */

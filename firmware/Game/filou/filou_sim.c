@@ -12,13 +12,12 @@
 #define GRAV        0.50f    /* px / pas² */
 #define GRAV_HOLD   0.20f    /* en montée, A tenu : saut plus haut */
 #define MAX_FALL    5.5f
-#define WALK_MAX    1.5f
-#define RUN_MAX     2.6f
+#define MOVE_MAX    2.3f     /* stick à fond ; plus lent s'il est peu incliné (pas de course) */
 #define ACC_GROUND  0.07f
 #define ACC_AIR     0.05f
 #define FRICTION    0.08f
 #define SKID        0.16f
-#define JUMP_V      4.9f
+#define JUMP_V      5.25f
 #define JUMP_V_RUN  0.2f     /* bonus par px/pas de vitesse */
 #define STOMP_V     3.8f
 #define STOMP_V_A   6.0f     /* rebond sur un ennemi avec A tenu */
@@ -799,7 +798,7 @@ static void player_step(game_t *g, const finput_t *in)
     /* course (sol glissant sur la banquise) */
     int ice = (g->flags & LF_ICE) && p->on_ground;
     float acc = p->on_ground ? ACC_GROUND * (ice ? ICE_ACC : 1) : ACC_AIR;
-    float maxv = (in->run ? RUN_MAX : WALK_MAX);
+    float maxv = MOVE_MAX;
     float amount = fabsf(in->move) > 0.7f ? 1.0f : fabsf(in->move) / 0.7f;
     if (p->pound)
         p->vx = 0;
