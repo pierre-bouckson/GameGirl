@@ -9,25 +9,64 @@ joy_mv_t get_joy()
     return joy;
 }
 
-joy_mv_t selection_joy()
+/* Direction brute du stick, sans filtre */
+static joy_mv_t raw_direction(void)
 {
-    joy_mv_t joy = {joy_raw_x(), joy_raw_y()};
-    int value_x = joy.x - JOY_CENTER;
-    int value_y = joy.y - JOY_CENTER;
+    int value_x = joy_raw_x() - JOY_CENTER;
+    int value_y = joy_raw_y() - JOY_CENTER;
     joy_mv_t commande = {0};
 
     if(abs(value_x) < JOY_DEADZONE && abs(value_y) < JOY_DEADZONE) return commande;
 
     if(abs(value_x) > abs(value_y) * 2)
+        commande.x = value_x > 0 ? 1 : -1;
+    else if(abs(value_y) > abs(value_x) * 2)
+        commande.y = value_y > 0 ? 1 : -1;
+    return commande;
+}
+
+/* Anti-rebond d'un axe : retient la dernière direction tenue et l'instant où
+ * le stick l'a quittée, pour ignorer le dépassement du centre qui suit. */
+typedef struct {
+    volatile int held;  /* direction tenue (-1/1), 0 au centre */
+    int left;           /* direction qu'on vient de quitter */
+    uint32_t left_at;   /* HAL_GetTick() au retour au centre */
+} axis_filter_t;
+
+static int filter_axis(axis_filter_t *f, int d, uint32_t now)
+{
+    if (d == 0)
     {
-        commande = (joy_mv_t){abs(value_x) / value_x, 0};
-        return commande;
+        if (f->held != 0)
+        {
+            f->left = f->held;
+            f->left_at = now;
+            f->held = 0;
+        }
+        return 0;
     }
-    if(abs(value_y) > abs(value_x) * 2)
-    {
-        commande = (joy_mv_t){0, abs(value_y) / value_y};
-        return commande;
-    }
+    if (f->held == 0 && d == -f->left && now - f->left_at < JOY_REBOUND_MS)
+        return 0;   /* rebond du ressort : pas une vraie commande */
+    f->held = d;
+    f->left = 0;
+    return d;
+}
+
+/* Suivi à chaque milliseconde (input_tick) : un jeu qui lit le stick peu
+ * souvent ne rate pas le passage au centre, et donc pas le rebond qui suit */
+static axis_filter_t filter_x, filter_y;
+
+void input_tick(void)
+{
+    uint32_t now = HAL_GetTick();
+    joy_mv_t d = raw_direction();
+    filter_axis(&filter_x, d.x, now);
+    filter_axis(&filter_y, d.y, now);
+}
+
+joy_mv_t selection_joy()
+{
+    joy_mv_t commande = {filter_x.held, filter_y.held};
     return commande;
 }
 
