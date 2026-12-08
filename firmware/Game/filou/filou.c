@@ -93,13 +93,16 @@ static float move_axis(void)
     const float dz = 0.15f;
     if (v > -dz && v < dz)
         return 0;
+    if ((v > 0 ? 1 : -1) == joy_rebound_y())
+        return 0;   /* le stick relâché dépasse le centre : pas un demi-tour */
     v = (v > 0 ? v - dz : v + dz) / (1 - dz);
     if (v > 1) v = 1;
     if (v < -1) v = -1;
     return v;
 }
 
-static int stick_down(void) { return joy_raw_x() < JOY_CENTER - 1100; }
+/* Bas, sauf le rebond d'un stick relâché vers le haut (attaque piquée imprévue) */
+static int stick_down(void) { return joy_raw_x() < JOY_CENTER - 1100 && joy_rebound_x() != -1; }
 
 /* Appui sur A depuis le dernier appel (front relevé par l'EXTI0) */
 static int press_a(void)
