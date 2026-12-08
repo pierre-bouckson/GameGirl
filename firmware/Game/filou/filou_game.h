@@ -15,10 +15,14 @@
 #define FL_HZ        60      /* pas de simulation fixe */
 #define FL_TILE      16      /* taille d'une case de la carte, en pixels */
 #define FL_MAP_H     18      /* lignes de la carte (18 x 16 = 288 px) */
-#define FL_MAP_W_MAX 256     /* colonnes au plus */
+#define FL_MAP_W_MAX 320     /* colonnes au plus (20 tronçons) */
 #define FL_HUD_H     32      /* bandeau du score en haut de l'écran */
 #define FL_VIEW_W    240
-#define FL_NB_LEVELS 6
+#define FL_NB_WORLDS 8
+#define FL_PER_WORLD 4      /* le 4e niveau de chaque monde est un boss */
+#define FL_NB_LEVELS (FL_NB_WORLDS * FL_PER_WORLD)
+#define FL_NB_STARS  3       /* étoiles cachées par niveau */
+#define FL_NB_WARP   8       /* terriers par niveau */
 #define FL_NB_ENT    96      /* ennemis, bonus, plateformes, boules de feu */
 #define FL_NB_PART   48      /* débris, étincelles, points */
 #define FL_NB_BUMP   4       /* blocs qui sautent quand on les cogne */
@@ -49,6 +53,15 @@ typedef enum {
     T_DECO_BUSH,   /* '*' buisson (décor) */
     T_DECO_TUFT,   /* ',' touffe (décor) */
     T_DECO_SIGN,   /* '>' panneau (décor) */
+    T_QGIANT,      /* 'M' bloc bonus : gland géant */
+    T_SWITCH,      /* 'P' bloc interrupteur : échange les blocs rouges et bleus */
+    T_RED_ON,      /* 'Q' bloc rouge plein (au départ) */
+    T_RED_OFF,     /* 'q' bloc rouge en pointillés : traversable */
+    T_BLUE_ON,     /* bloc bleu plein */
+    T_BLUE_OFF,    /* 'b' bloc bleu en pointillés (au départ) */
+    T_WARP,        /* '1'..'9' terrier : bas dessus pour aller à l'autre du même chiffre */
+    T_STAR,        /* '&' étoile cachée (3 par niveau) */
+    T_GATE,        /* 'W' grille : s'ouvre quand le boss est battu */
     T_NB
 } tile_t;
 
@@ -67,6 +80,8 @@ typedef enum {
     E_CHILI,       /* piment : boules de feu */
     E_HEART,       /* cœur : une vie */
     E_FIREBALL,    /* boule de feu de Filou */
+    E_ACORN,       /* gland géant : Filou devient géant quelques secondes */
+    E_BOSS,        /* 'Z' Baron Blaireau, gardien de fin de monde */
     E_NB
 } ent_type_t;
 
@@ -122,6 +137,12 @@ typedef struct {
     int16_t riding;        /* plateforme sous Filou, ou -1 */
     float run_anim;        /* phase de l'animation de course */
     float safe_x, safe_y;  /* dernier sol sûr (mode facile) */
+    int8_t wall;           /* glisse contre un mur : -1 à gauche, 1 à droite, 0 non */
+    int8_t wall_lock;      /* pas sans contrôle après un saut mural */
+    uint8_t pound;         /* attaque piquée : 1 = suspendu, 2 = chute */
+    uint8_t pound_t;
+    uint8_t prev_down;
+    int16_t giant;         /* pas restants en géant (0 = taille normale) */
 } player_t;
 
 typedef struct {
@@ -134,20 +155,33 @@ typedef struct {
 
 /* ---- Niveaux ------------------------------------------------------------------------ */
 
-enum { TH_MEADOW = 0, TH_CAVE, TH_DESERT, TH_NIGHT, TH_NB };
+enum { TH_MEADOW = 0, TH_CAVE, TH_DESERT, TH_NIGHT, TH_FOREST, TH_SNOW, TH_SKY, TH_VOLCANO, TH_NB };
 
+/* Options d'un niveau fait de tronçons */
+#define LF_CEIL  (1u << 0)   /* plafond de terre sur les 2 lignes du haut */
+#define LF_LAVA  (1u << 1)   /* les trous du sol sont remplis de lave */
+#define LF_ICE   (1u << 2)   /* sol glissant */
+
+/* Un niveau est soit dessiné en entier (rows), soit une suite de tronçons de
+ * 16 colonnes (chunks, voir filou_levels.c) */
 typedef struct {
     const char *name;
     uint8_t theme;
+    uint8_t flags;         /* LF_* */
     uint16_t time;         /* secondes */
+    const char *chunks;    /* NULL si rows */
     const char *rows[FL_MAP_H];
 } level_t;
 
 extern const level_t fl_levels[FL_NB_LEVELS];
+extern const char *const fl_world_names[FL_NB_WORLDS];
+/* Remplit map[FL_MAP_H][FL_MAP_W_MAX] de caractères de la légende, renvoie la
+ * largeur en colonnes */
+int fl_build_level(int level, char map[FL_MAP_H][FL_MAP_W_MAX]);
 
 /* ---- Partie --------------------------------------------------------------------------- */
 
-enum { GS_PLAY = 0, GS_DYING, GS_CLEAR, GS_TIMEUP };
+enum { GS_PLAY = 0, GS_DYING, GS_CLEAR, GS_TIMEUP, GS_WARP };
 
 /* Événements d'un pas (sons), cumulés dans game_t.events */
 #define EV_JUMP    (1u << 0)
@@ -167,6 +201,14 @@ enum { GS_PLAY = 0, GS_DYING, GS_CLEAR, GS_TIMEUP };
 #define EV_KICK    (1u << 14)   /* ennemi touché par le feu, carapace lancée */
 #define EV_TICK    (1u << 15)   /* décompte du temps restant en fin de niveau */
 #define EV_HURRY   (1u << 16)   /* plus que 60 s */
+#define EV_POUND   (1u << 17)   /* attaque piquée au sol */
+#define EV_WARP    (1u << 18)   /* entre dans un terrier */
+#define EV_STAR    (1u << 19)   /* étoile ramassée */
+#define EV_SWITCH  (1u << 20)   /* blocs rouges et bleus échangés */
+#define EV_GIANT   (1u << 21)   /* devient géant */
+#define EV_BOSSHIT (1u << 22)   /* boss touché */
+#define EV_BOSSWIN (1u << 23)   /* boss battu, grilles ouvertes */
+#define EV_WALLJ   (1u << 24)   /* saut mural */
 
 typedef struct {
     int16_t col, row;
@@ -203,6 +245,18 @@ typedef struct {
     uint32_t events;
     int easy;
     int bonus_left;                         /* temps restant à convertir en points */
+    int flags;                              /* LF_* du niveau */
+    int sw_red;                             /* 1 : blocs rouges pleins, bleus vides */
+    int nb_warp;
+    struct { int16_t col, row; uint8_t id; } warp[FL_NB_WARP];
+    int16_t warp_to;                        /* terrier d'arrivée pendant GS_WARP */
+    int nb_star;
+    struct { int16_t col, row; } star[FL_NB_STARS];
+    uint8_t stars_got;                      /* bits des étoiles ramassées cette fois */
+    uint8_t stars_saved;                    /* bits déjà enregistrés (dessinées en creux) */
+    int boss;                               /* index de l'entité boss, ou -1 */
+    int boss_hp, boss_max;
+    int boss_fire;                          /* boules de feu reçues (4 = un coup) */
 } game_t;
 
 /* Valeurs affichées par les particules P_SCORE */
@@ -228,11 +282,13 @@ void fd_background(int theme, float cam_x, uint32_t steps);
 /* Filou seul, pied en (x, y) à l'écran, pour les menus */
 void fd_player_sprite(int x, int y, int form, int dir, int frame, int big_scale);
 void fd_title(uint32_t ms, uint32_t best, int easy);
-void fd_level_select(int level, int unlocked, int easy, uint32_t ms);
+void fd_level_select(int level, int unlocked, int easy, uint32_t ms, uint8_t stars);
 void fd_level_intro(const game_t *g);
 void fd_clear_banner(const game_t *g);
 void fd_game_over(uint32_t score, uint32_t best, int record, int easy, uint32_t ms);
 void fd_ending(uint32_t score, uint32_t best, int record, int easy, uint32_t ms);
+/* "3-2" : monde et niveau de l'index */
+void fd_level_label(int level, char *buf);
 
 /* ---- filou_art.c ---------------------------------------------------------------------- */
 
@@ -264,6 +320,8 @@ extern const art_t fa_beetle[3];            /* 2 pas + carapace */
 extern const art_t fa_berry, fa_chili, fa_heart, fa_fireball[2];
 extern const art_t fa_gem[4];               /* rotation */
 extern const art_t fa_debris;
+extern const art_t fa_acorn, fa_star, fa_star_small;
+extern const art_t fa_boss[3];              /* 2 pas + touché, 32 x 32 */
 extern const art_t fa_plat;                 /* un tiers de plateforme mobile (16 x 8) */
 
 /* Cases de 16 x 16, indexées par l'enum fa_tile_img */
@@ -271,7 +329,8 @@ enum {
     TI_GRASS = 0, TI_DIRT, TI_GRASS_L, TI_GRASS_R, TI_STONE, TI_BRICK,
     TI_Q0, TI_Q1, TI_Q2, TI_USED, TI_PLANK, TI_SPIKE, TI_SPRING, TI_SPRING_DOWN,
     TI_COL_TOP, TI_COL, TI_LAVA_TOP0, TI_LAVA_TOP1, TI_LAVA, TI_CHECK, TI_CHECK_ON,
-    TI_BUSH, TI_TUFT, TI_SIGN, TI_NB
+    TI_BUSH, TI_TUFT, TI_SIGN, TI_QGIANT, TI_SWITCH, TI_RED_ON, TI_RED_OFF, TI_BLUE_ON,
+    TI_BLUE_OFF, TI_WARP, TI_GATE, TI_NB
 };
 extern const art_t fa_tiles[TI_NB];
 

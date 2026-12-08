@@ -25,6 +25,15 @@
 #define SPRING_V    7.2f
 #define INV_STEPS   120
 #define FIRE_MAX    2
+#define WALL_SLIDE  1.3f     /* chute maximale en glissant contre un mur */
+#define WALL_JUMP_VX 2.3f
+#define POUND_WAIT  12       /* pas suspendu avant l'attaque piquée */
+#define POUND_V     7.0f
+#define GIANT_STEPS 600      /* 10 s en géant */
+#define GIANT_W     20
+#define GIANT_H     44
+#define ICE_ACC     0.35f    /* sol glissant : accélération et freinage réduits */
+#define ICE_FRIC    0.2f
 
 #define SMALL_W 10
 #define SMALL_H 14
@@ -58,6 +67,7 @@ static int tile_solid(tile_t t)
     {
         case T_GROUND: case T_STONE: case T_BRICK: case T_QGEM: case T_QPOWER:
         case T_QLIFE: case T_QMULTI: case T_USED: case T_SPRING: case T_COL_TOP: case T_COL:
+        case T_QGIANT: case T_SWITCH: case T_RED_ON: case T_BLUE_ON: case T_WARP: case T_GATE:
             return 1;
         default:
             return 0;
@@ -253,15 +263,23 @@ static ent_t *new_ent(game_t *g, int type, float x, float y, int w, int h)
     return NULL;
 }
 
+/* Ennemis ordinaires (le boss est traité à part) */
 static int is_enemy(int type)
 {
     return type == E_SLIME || type == E_HEDGEHOG || type == E_BIRD || type == E_BAT || type == E_BEETLE;
+}
+
+static int is_item(int type)
+{
+    return type == E_BERRY || type == E_CHILI || type == E_HEART || type == E_ACORN;
 }
 
 static int overlap(float ax, float ay, int aw, int ah, float bx, float by, int bw, int bh)
 {
     return ax < bx + bw && bx < ax + aw && ay < by + bh && by < ay + ah;
 }
+
+static void boss_hit(game_t *g, ent_t *e);
 
 static void kill_enemy(game_t *g, ent_t *e, int dir)
 {
@@ -309,7 +327,7 @@ static void bump_at(game_t *g, int col, int row)
         {
             if (is_enemy(e->type))
                 kill_enemy(g, e, e->x + e->w / 2 < col * FL_TILE + 8 ? -1 : 1);
-            else if (e->type == E_BERRY || e->type == E_HEART)
+            else if (e->type == E_BERRY || e->type == E_HEART || e->type == E_ACORN)
             {
                 e->vy = -3;
                 e->dir = e->x + e->w / 2 < col * FL_TILE + 8 ? -1 : 1;
@@ -324,6 +342,38 @@ static void bump_at(game_t *g, int col, int row)
     }
 }
 
+/* Bloc interrupteur : les blocs rouges et bleus échangent plein et vide */
+static void toggle_switch(game_t *g)
+{
+    g->sw_red = !g->sw_red;
+    for (int r = 0; r < FL_MAP_H; r++)
+        for (int c = 0; c < g->w; c++)
+        {
+            uint8_t *t = &g->map[r][c];
+            switch (*t)
+            {
+                case T_RED_ON:   *t = T_RED_OFF; break;
+                case T_RED_OFF:  *t = T_RED_ON; break;
+                case T_BLUE_ON:  *t = T_BLUE_OFF; break;
+                case T_BLUE_OFF: *t = T_BLUE_ON; break;
+                default: break;
+            }
+        }
+    g->events |= EV_SWITCH;
+}
+
+static void debris_at(game_t *g, int col, int row, int n)
+{
+    float cx = col * FL_TILE + 4, cy = row * FL_TILE + 4;
+    new_part(g, P_DEBRIS, cx - 4, cy - 4, -1.2f, -5.0f, 90);
+    new_part(g, P_DEBRIS, cx + 4, cy - 4, 1.2f, -5.0f, 90);
+    if (n > 2)
+    {
+        new_part(g, P_DEBRIS, cx - 4, cy + 4, -1.0f, -3.0f, 90);
+        new_part(g, P_DEBRIS, cx + 4, cy + 4, 1.0f, -3.0f, 90);
+    }
+}
+
 static void hit_block(game_t *g, int col, int row)
 {
     tile_t t = fs_tile(g, col, row);
@@ -335,11 +385,7 @@ static void hit_block(game_t *g, int col, int row)
             {
                 bump_at(g, col, row);
                 set_tile(g, col, row, T_EMPTY);
-                float cx = col * FL_TILE + 4, cy = row * FL_TILE + 4;
-                new_part(g, P_DEBRIS, cx - 4, cy - 4, -1.2f, -5.0f, 90);
-                new_part(g, P_DEBRIS, cx + 4, cy - 4, 1.2f, -5.0f, 90);
-                new_part(g, P_DEBRIS, cx - 4, cy + 4, -1.0f, -3.0f, 90);
-                new_part(g, P_DEBRIS, cx + 4, cy + 4, 1.0f, -3.0f, 90);
+                debris_at(g, col, row, 4);
                 g->score += 50;
                 g->events |= EV_BREAK;
             }
@@ -386,6 +432,15 @@ static void hit_block(game_t *g, int col, int row)
             set_tile(g, col, row, T_USED);
             spawn_item(g, E_HEART, col, row);
             break;
+        case T_QGIANT:
+            bump_at(g, col, row);
+            set_tile(g, col, row, T_USED);
+            spawn_item(g, E_ACORN, col, row);
+            break;
+        case T_SWITCH:
+            bump_at(g, col, row);
+            toggle_switch(g);
+            break;
         default:
             g->events |= EV_BUMP;
             break;
@@ -399,9 +454,44 @@ static void set_form(game_t *g, int form)
     player_t *p = &g->p;
     int old_h = p->h;
     p->form = (uint8_t)form;
-    p->h = form == FORM_SMALL ? SMALL_H : (p->crouch ? CROUCH_H : BIG_H);
-    p->y += old_h - p->h;
+    if (p->giant == 0)
+    {
+        p->h = form == FORM_SMALL ? SMALL_H : (p->crouch ? CROUCH_H : BIG_H);
+        p->y += old_h - p->h;
+    }
     p->grow = 40;
+}
+
+/* Gland géant : boîte agrandie autour du même centre, pieds au même niveau */
+static void set_giant(game_t *g)
+{
+    player_t *p = &g->p;
+    if (p->giant == 0)
+    {
+        float feet = p->y + p->h;
+        p->x += (p->w - GIANT_W) / 2.0f;
+        p->w = GIANT_W;
+        p->h = GIANT_H;
+        p->y = feet - p->h;
+        p->crouch = 0;
+    }
+    p->giant = GIANT_STEPS;
+    p->grow = 40;
+    g->events |= EV_GIANT;
+}
+
+static void end_giant(game_t *g)
+{
+    player_t *p = &g->p;
+    float feet = p->y + p->h;
+    p->x += (GIANT_W - SMALL_W) / 2.0f;
+    p->w = SMALL_W;
+    p->h = p->form == FORM_SMALL ? SMALL_H : BIG_H;
+    p->y = feet - p->h;
+    p->giant = 0;
+    p->grow = 40;
+    p->inv = 60;
+    g->events |= EV_HURT;
 }
 
 static void player_die(game_t *g)
@@ -421,7 +511,7 @@ static void player_die(game_t *g)
 static void player_hurt(game_t *g)
 {
     player_t *p = &g->p;
-    if (p->inv > 0 || g->state != GS_PLAY)
+    if (p->inv > 0 || p->giant > 0 || g->state != GS_PLAY)
         return;
     if (p->form == FORM_SMALL)
     {
@@ -464,6 +554,15 @@ static void player_tiles(game_t *g)
                     collect_gem(g);
                     new_part(g, P_SPARK, c * FL_TILE + 8, r * FL_TILE + 8, 0, 0, 14);
                     break;
+                case T_STAR:
+                    set_tile(g, c, r, T_EMPTY);
+                    for (int k = 0; k < g->nb_star; k++)
+                        if (g->star[k].col == c && g->star[k].row == r)
+                            g->stars_got |= (uint8_t)(1u << k);
+                    award(g, SC_1000, c * FL_TILE, r * FL_TILE - 8);
+                    new_part(g, P_SPARK, c * FL_TILE + 8, r * FL_TILE + 8, 0, 0, 14);
+                    g->events |= EV_STAR;
+                    break;
                 case T_CHECK:
                     set_tile(g, c, r, T_CHECK_ON);
                     g->start_x = (float)(c * FL_TILE + 3);
@@ -485,7 +584,7 @@ static void player_tiles(game_t *g)
                     if (hazard_tile(t) && p->y + p->h > top + 8)
                     {
                         if (t == T_SPIKE)
-                            player_hurt(g);
+                            player_hurt(g);   /* sans effet en géant */
                         else
                             player_die(g);   /* la lave tue même grand */
                     }
@@ -528,18 +627,148 @@ static void throw_fire(game_t *g)
     g->events |= EV_FIRE;
 }
 
+/* Case solide contre le flanc de Filou (côté dir), pieds exclus */
+static int wall_beside(const game_t *g, int dir)
+{
+    const player_t *p = &g->p;
+    int col = dir > 0 ? cell(p->x + p->w) : cell(p->x - 1);
+    for (int r = cell(p->y + 2); r <= cell(p->y + p->h - 3); r++)
+        if (fs_solid(g, col, r))
+            return 1;
+    return 0;
+}
+
+static int giant_breakable(tile_t t)
+{
+    switch (t)
+    {
+        case T_BRICK: case T_QGEM: case T_QPOWER: case T_QLIFE: case T_QMULTI: case T_QGIANT:
+        case T_USED: case T_STONE: case T_COL_TOP: case T_COL: case T_RED_ON: case T_BLUE_ON:
+            return 1;
+        default:
+            return 0;
+    }
+}
+
+/* Géant : casse les blocs dans lesquels il va entrer */
+static void giant_smash(game_t *g)
+{
+    player_t *p = &g->p;
+    float x0 = p->x + (p->vx < 0 ? p->vx - 1 : 0);
+    float x1 = p->x + p->w - 1 + (p->vx > 0 ? p->vx + 1 : 0);
+    float y0 = p->y + (p->vy < 0 ? p->vy - 1 : 0);
+    float y1 = p->y + p->h - 1 + (p->pound == 2 ? p->vy + 1 : 0);
+    int broke = 0;
+    for (int r = cell(y0); r <= cell(y1); r++)
+        for (int c = cell(x0); c <= cell(x1); c++)
+        {
+            tile_t t = fs_tile(g, c, r);
+            if (r < 0 || c < 0 || c >= g->w || !giant_breakable(t))
+                continue;
+            if (t == T_QGEM || t == T_QMULTI)
+                collect_gem(g);
+            set_tile(g, c, r, T_EMPTY);
+            debris_at(g, c, r, 2);
+            g->score += 50;
+            broke = 1;
+        }
+    if (broke)
+        g->events |= EV_BREAK;
+}
+
+/* Attaque piquée qui touche le sol : casse les briques (grand), vide les
+ * blocs bonus. Renvoie 1 si Filou passe au travers et continue de tomber. */
+static int pound_land(game_t *g, const coll_t *c)
+{
+    player_t *p = &g->p;
+    int through = 0;
+    for (int col = cell(p->x); col <= cell(p->x + p->w - 1); col++)
+    {
+        tile_t t = fs_tile(g, col, c->ground_r);
+        if (t == T_BRICK && p->form != FORM_SMALL)
+        {
+            hit_block(g, col, c->ground_r);
+            through = 1;
+        }
+        else if (t == T_QGEM || t == T_QPOWER || t == T_QLIFE || t == T_QMULTI || t == T_QGIANT ||
+                 t == T_SWITCH || t == T_BRICK)
+            hit_block(g, col, c->ground_r);
+    }
+    if (!through)
+    {
+        float fx = p->x + p->w / 2, fy = p->y + p->h - 3;
+        new_part(g, P_DUST, fx - 8, fy, -0.8f, -0.3f, 16);
+        new_part(g, P_DUST, fx + 6, fy, 0.8f, -0.3f, 16);
+        g->events |= EV_POUND;
+        /* un géant fait trembler le sol : les ennemis proches sont renversés */
+        if (p->giant)
+            for (int i = 0; i < g->nb_ent; i++)
+            {
+                ent_t *e = &g->e[i];
+                if (is_enemy(e->type) && e->awake && e->on_ground && e->state != ES_FALLING &&
+                    fabsf(e->x - p->x) < FL_VIEW_W / 2)
+                    {
+                        e->state = ES_FALLING;
+                        e->vy = -3.5f;
+                        e->vx = 0;
+                        award(g, SC_200, e->x, e->y - 8);
+                    }
+            }
+    }
+    return through;
+}
+
+/* Terrier sous les pieds : départ vers l'autre terrier du même chiffre */
+static void try_warp(game_t *g, const coll_t *c)
+{
+    player_t *p = &g->p;
+    if (!c->ground || fs_tile(g, c->ground_c, c->ground_r) != T_WARP || p->giant)
+        return;
+    float mid = p->x + p->w / 2;
+    if (mid < c->ground_c * FL_TILE + 2 || mid > c->ground_c * FL_TILE + 14)
+        return;
+    int from = -1;
+    for (int i = 0; i < g->nb_warp; i++)
+        if (g->warp[i].col == c->ground_c && g->warp[i].row == c->ground_r)
+            from = i;
+    if (from < 0)
+        return;
+    for (int i = 0; i < g->nb_warp; i++)
+        if (i != from && g->warp[i].id == g->warp[from].id)
+        {
+            g->warp_to = (int16_t)i;
+            g->state = GS_WARP;
+            g->state_steps = 0;
+            p->x = c->ground_c * FL_TILE + 8 - p->w / 2.0f;
+            p->vx = p->vy = 0;
+            if (p->crouch)
+            {
+                p->y -= BIG_H - p->h;
+                p->h = BIG_H;
+                p->crouch = 0;
+            }
+            g->events |= EV_WARP;
+            return;
+        }
+}
+
 static void player_step(game_t *g, const finput_t *in)
 {
     player_t *p = &g->p;
     int dir = in->move > 0.3f ? 1 : (in->move < -0.3f ? -1 : 0);
+    int down_edge = in->down && !p->prev_down;
+    p->prev_down = in->down;
 
     if (p->inv > 0) p->inv--;
     if (p->grow > 0) p->grow--;
     if (p->fire_cool > 0) p->fire_cool--;
     if (p->throw_anim > 0) p->throw_anim--;
+    if (p->wall_lock > 0) p->wall_lock--;
+    if (p->giant > 0 && --p->giant == 0)
+        end_giant(g);
 
-    /* accroupi (grand seulement, au sol) */
-    int want_crouch = in->down && p->on_ground && p->form != FORM_SMALL;
+    /* accroupi (grand seulement, au sol, pas en géant) */
+    int want_crouch = in->down && p->on_ground && p->form != FORM_SMALL && !p->giant;
     if (want_crouch && !p->crouch)
     {
         p->crouch = 1;
@@ -555,20 +784,33 @@ static void player_step(game_t *g, const finput_t *in)
             p->h = BIG_H;
         }
     }
-    if (p->form == FORM_SMALL)
+    if (p->form == FORM_SMALL || p->giant)
         p->crouch = 0;
 
-    /* course */
+    /* attaque piquée : bas en l'air */
+    if (down_edge && !p->on_ground && !p->pound && !p->wall)
+    {
+        p->pound = 1;
+        p->pound_t = POUND_WAIT;
+        p->jump_held = 0;
+        p->spring = 0;
+    }
+
+    /* course (sol glissant sur la banquise) */
+    int ice = (g->flags & LF_ICE) && p->on_ground;
+    float acc = p->on_ground ? ACC_GROUND * (ice ? ICE_ACC : 1) : ACC_AIR;
     float maxv = (in->run ? RUN_MAX : WALK_MAX);
     float amount = fabsf(in->move) > 0.7f ? 1.0f : fabsf(in->move) / 0.7f;
-    if (dir && !p->crouch)
+    if (p->pound)
+        p->vx = 0;
+    else if (dir && !p->crouch && p->wall_lock == 0)
     {
         float target = maxv * amount;
         if (p->on_ground && p->vx * dir < -0.3f)
-            p->vx += dir * SKID;                         /* dérapage */
+            p->vx += dir * SKID * (ice ? ICE_ACC : 1);   /* dérapage */
         else if (p->vx * dir < target)
         {
-            p->vx += dir * (p->on_ground ? ACC_GROUND : ACC_AIR);
+            p->vx += dir * acc;
             if (p->vx * dir > target)
                 p->vx = dir * target;
         }
@@ -583,7 +825,7 @@ static void player_step(game_t *g, const finput_t *in)
     }
     else if (p->on_ground)
     {
-        float f = p->crouch ? FRICTION * 0.6f : FRICTION;
+        float f = (p->crouch ? FRICTION * 0.6f : FRICTION) * (ice ? ICE_FRIC : 1);
         if (p->vx > f) p->vx -= f;
         else if (p->vx < -f) p->vx += f;
         else p->vx = 0;
@@ -600,7 +842,28 @@ static void player_step(game_t *g, const finput_t *in)
     else if (p->coyote > 0)
         p->coyote--;
 
-    if (p->jump_buf > 0 && p->coyote > 0)
+    /* glissade contre un mur : en tombant, poussé contre lui */
+    p->wall = 0;
+    if (!p->on_ground && !p->pound && !p->giant && p->vy > 0 && dir && wall_beside(g, dir))
+    {
+        p->wall = (int8_t)dir;
+        if ((g->steps & 7) == 0)
+            new_part(g, P_DUST, dir > 0 ? p->x + p->w : p->x - 2, p->y + p->h - 6, -dir * 0.3f, 0, 14);
+    }
+
+    if (p->jump_buf > 0 && p->wall && p->coyote == 0)
+    {
+        /* saut mural : repart de l'autre côté */
+        p->vy = -JUMP_V;
+        p->vx = -p->wall * WALL_JUMP_VX;
+        p->dir = (int8_t)-p->wall;
+        p->wall = 0;
+        p->wall_lock = 10;
+        p->jump_held = 1;
+        p->jump_buf = 0;
+        g->events |= EV_WALLJ;
+    }
+    else if (p->jump_buf > 0 && p->coyote > 0 && !p->pound)
     {
         p->vy = -(JUMP_V + JUMP_V_RUN * fabsf(p->vx));
         p->jump_held = 1;
@@ -615,19 +878,34 @@ static void player_step(game_t *g, const finput_t *in)
     if (p->vy >= 0)
         p->spring = 0;
 
-    float grav = ((p->jump_held || p->spring) && p->vy < 0) ? GRAV_HOLD : GRAV;
-    p->vy += grav;
-    if (p->vy > MAX_FALL)
-        p->vy = MAX_FALL;
+    if (p->pound == 1)
+    {
+        p->vy = 0;                          /* suspendu, Filou se roule en boule */
+        if (--p->pound_t == 0)
+            p->pound = 2;
+    }
+    else if (p->pound == 2)
+        p->vy = POUND_V;
+    else
+    {
+        float grav = ((p->jump_held || p->spring) && p->vy < 0) ? GRAV_HOLD : GRAV;
+        p->vy += grav;
+        if (p->vy > MAX_FALL)
+            p->vy = MAX_FALL;
+        if (p->wall && p->vy > WALL_SLIDE)
+            p->vy = WALL_SLIDE;
+    }
 
     /* feu */
-    if (in->fire && p->form == FORM_FIRE && p->fire_cool == 0)
+    if (in->fire && p->form == FORM_FIRE && p->fire_cool == 0 && !p->pound)
     {
         throw_fire(g);
         p->fire_cool = 12;
     }
 
     /* déplacement dans la carte */
+    if (p->giant)
+        giant_smash(g);
     float prev_bottom = p->y + p->h;
     coll_t c = move_box(g, &p->x, &p->y, p->w, p->h, &p->vx, &p->vy, 1);
     p->on_ground = c.ground;
@@ -637,6 +915,18 @@ static void player_step(game_t *g, const finput_t *in)
         p->spring = 0;
         hit_block(g, c.ceil_c, c.ceil_r);
     }
+    if (c.ground && p->pound == 2)
+    {
+        if (pound_land(g, &c))
+        {
+            p->on_ground = 0;               /* brique cassée : continue sa chute */
+            p->vy = POUND_V;
+        }
+        else
+            p->pound = 0;
+    }
+    else if (c.ground && p->pound == 1)
+        p->pound = 0;
 
     /* plateformes mobiles : traversables par en dessous */
     p->riding = -1;
@@ -648,12 +938,17 @@ static void player_step(game_t *g, const finput_t *in)
             if (e->type != E_PLAT_H && e->type != E_PLAT_V)
                 continue;
             if (p->x + p->w > e->x && p->x < e->x + e->w &&
-                prev_bottom <= e->y + 1.0f + fabsf(e->vy) && p->y + p->h >= e->y)
+                prev_bottom <= e->y + 1.0f + fabsf(e->vy) + (p->pound ? POUND_V : 0) && p->y + p->h >= e->y)
             {
                 p->y = e->y - p->h;
                 p->vy = 0;
                 p->on_ground = 1;
                 p->riding = (int16_t)i;
+                if (p->pound)
+                {
+                    p->pound = 0;
+                    g->events |= EV_POUND;
+                }
                 break;
             }
         }
@@ -667,6 +962,7 @@ static void player_step(game_t *g, const finput_t *in)
             p->vy = -SPRING_V;
             p->spring = 1;
             p->on_ground = 0;
+            p->pound = 0;
             g->spring_col = (int16_t)c.ground_c;
             g->spring_row = (int16_t)c.ground_r;
             g->spring_anim = 10;
@@ -679,9 +975,11 @@ static void player_step(game_t *g, const finput_t *in)
             if (fs_solid(g, cl, c.ground_r) && fs_solid(g, cr, c.ground_r))
             {
                 p->safe_x = p->x;
-                p->safe_y = p->y;
+                p->safe_y = p->y + p->h;    /* niveau des pieds */
             }
         }
+        if (down_edge && p->on_ground)
+            try_warp(g, &c);   /* un appui = un voyage */
     }
 
     /* animation de course */
@@ -690,6 +988,8 @@ static void player_step(game_t *g, const finput_t *in)
     else if (p->on_ground)
         p->run_anim = 0;
 
+    if (g->state != GS_PLAY)
+        return;                             /* parti dans un terrier */
     player_tiles(g);
 
     /* chute dans le vide */
@@ -698,8 +998,9 @@ static void player_step(game_t *g, const finput_t *in)
         if (g->easy)
         {
             p->x = p->safe_x;
-            p->y = p->safe_y;
+            p->y = p->safe_y - p->h;
             p->vx = p->vy = 0;
+            p->pound = 0;
             p->inv = INV_STEPS;
             g->events |= EV_HURT;
         }
@@ -784,6 +1085,13 @@ static void enemy_step(game_t *g, ent_t *e)
                     if (o != e && is_enemy(o->type) && o->state != ES_FALLING && o->awake &&
                         overlap(e->x, e->y, e->w, e->h, o->x, o->y, o->w, o->h))
                         kill_enemy(g, o, e->dir);
+                    else if (o->type == E_BOSS && o->state == ES_ALIVE &&
+                             overlap(e->x, e->y, e->w, e->h, o->x, o->y, o->w, o->h))
+                    {
+                        boss_hit(g, o);
+                        kill_enemy(g, e, -e->dir);  /* la carapace rebondit et tombe */
+                        return;
+                    }
                 }
             }
             break;
@@ -833,6 +1141,73 @@ static void enemy_step(game_t *g, ent_t *e)
     }
 }
 
+/* ---- Boss ---------------------------------------------------------------------------- */
+
+static void open_gates(game_t *g)
+{
+    for (int r = 0; r < FL_MAP_H; r++)
+        for (int c = 0; c < g->w; c++)
+            if (g->map[r][c] == T_GATE)
+            {
+                g->map[r][c] = T_EMPTY;
+                if ((r & 3) == 0)
+                    debris_at(g, c, r, 2);
+            }
+}
+
+static void boss_hit(game_t *g, ent_t *e)
+{
+    if (e->state != ES_ALIVE)
+        return;
+    g->boss_fire = 0;
+    award(g, SC_1000, e->x + 6, e->y - 8);
+    if (--g->boss_hp <= 0)
+    {
+        e->state = ES_FALLING;
+        e->vy = -4.0f;
+        e->vx = 0;
+        g->boss = -1;
+        g->score += 5000;
+        open_gates(g);
+        g->events |= EV_BOSSWIN;
+        return;
+    }
+    e->state = ES_WAIT;
+    e->timer = 70;
+    e->vy = -3.0f;
+    g->events |= EV_BOSSHIT;
+}
+
+/* Baron Blaireau : avance vers Filou dans son arène, saute de temps en temps,
+ * plus vite à chaque coup reçu */
+static void boss_step(game_t *g, ent_t *e)
+{
+    player_t *p = &g->p;
+    int world = g->level / FL_PER_WORLD;
+    float s = speed_scale(g);
+    float rage = 1.0f + 0.3f * (g->boss_max - g->boss_hp);
+    if (e->state == ES_WAIT)
+    {
+        walker_step(g, e, 0, 0);            /* sonné, clignote */
+        if (--e->timer <= 0)
+            e->state = ES_ALIVE;
+        return;
+    }
+    e->timer++;
+    if (e->timer % 40 == 0)
+    {
+        float dx = (p->x + p->w / 2) - (e->x + e->w / 2);
+        if (fabsf(dx) > 8)
+            e->dir = dx > 0 ? 1 : -1;
+    }
+    if (e->x < e->ox - 96) e->dir = 1;
+    if (e->x > e->ox + 96) e->dir = -1;
+    int every = 150 - 10 * world;
+    if (e->on_ground && e->timer % every == every - 1)
+        e->vy = -(5.5f + 0.15f * world);
+    walker_step(g, e, (0.6f + 0.1f * world) * s * rage, 0);
+}
+
 static void item_step(game_t *g, ent_t *e)
 {
     if (e->state == ES_EMERGE)
@@ -866,6 +1241,18 @@ static void fireball_step(game_t *g, ent_t *e)
     for (int i = 0; i < g->nb_ent; i++)
     {
         ent_t *o = &g->e[i];
+        if (o->type == E_BOSS && o->awake && o->state != ES_FALLING &&
+            overlap(e->x, e->y, e->w, e->h, o->x, o->y, o->w, o->h))
+        {
+            /* 4 boules de feu = un coup ; pendant qu'il est sonné elles s'éteignent */
+            if (o->state == ES_ALIVE && ++g->boss_fire >= 4)
+                boss_hit(g, o);
+            else
+                g->events |= EV_KICK;
+            new_part(g, P_SPARK, e->x + 4, e->y + 4, 0, 0, 12);
+            e->type = E_NONE;
+            return;
+        }
         if (is_enemy(o->type) && o->awake && o->state != ES_FALLING && o->state != ES_SQUASHED &&
             overlap(e->x, e->y, e->w, e->h, o->x, o->y, o->w, o->h))
         {
@@ -934,11 +1321,43 @@ static void player_vs_ents(game_t *g, const finput_t *in, float prev_bottom)
                 e->type = E_NONE;
                 award(g, SC_1UP, e->x, e->y - 8);
                 continue;
+            case E_ACORN:
+                e->type = E_NONE;
+                set_giant(g);
+                award(g, SC_1000, e->x, e->y - 8);
+                continue;
+            case E_BOSS:
+            {
+                int above = p->vy > 0 && prev_bottom <= e->y + 10;
+                if (above || p->giant)
+                {
+                    if (e->state == ES_ALIVE)
+                        boss_hit(g, e);
+                    if (above)
+                    {
+                        p->y = e->y - p->h;
+                        p->vy = in->jump ? -STOMP_V_A : -STOMP_V;
+                        p->jump_held = in->jump;
+                        p->pound = 0;
+                    }
+                    else
+                        p->vx = (p->x < e->x) ? -2.5f : 2.5f;
+                    g->events |= EV_STOMP;
+                }
+                else if (e->state == ES_ALIVE)
+                    player_hurt(g);
+                continue;
+            }
             default:
                 break;
         }
         if (!is_enemy(e->type) || e->state == ES_SQUASHED)
             continue;
+        if (p->giant)
+        {
+            kill_enemy(g, e, p->dir);   /* un géant renverse tout ce qu'il touche */
+            continue;
+        }
 
         int from_above = p->vy > 0 && prev_bottom <= e->y + 6;
         int stompable = e->type != E_HEDGEHOG || g->easy;
@@ -976,6 +1395,7 @@ static void player_vs_ents(game_t *g, const finput_t *in, float prev_bottom)
             p->y = e->y - p->h;
             p->vy = in->jump ? -STOMP_V_A : -STOMP_V;
             p->jump_held = in->jump;
+            p->pound = 0;
             g->events |= EV_STOMP;
         }
         else if (e->type == E_BEETLE && e->state == ES_SHELL)
@@ -1030,7 +1450,7 @@ void fs_load_level(game_t *g, int level, int keep_checkpoint)
 
     g->level = level;
     g->theme = lv->theme;
-    memset(g->map, 0, sizeof g->map);
+    g->flags = lv->flags;
     memset(g->e, 0, sizeof g->e);
     memset(g->parts, 0, sizeof g->parts);
     memset(g->bumps, 0, sizeof g->bumps);
@@ -1039,17 +1459,23 @@ void fs_load_level(game_t *g, int level, int keep_checkpoint)
     g->spring_anim = 0;
     g->door_col = -1;
     g->checkpoint = 0;
+    g->sw_red = 1;
+    g->nb_warp = 0;
+    g->nb_star = 0;
+    g->boss = -1;
+    g->boss_fire = 0;
+    if (!had_check)
+        g->stars_got = 0;   /* repartir d'une lanterne garde les étoiles prises */
 
-    int w = 0;
-    while (lv->rows[0][w] && w < FL_MAP_W_MAX)
-        w++;
+    /* la carte reçoit d'abord les caractères, convertis en cases sur place */
+    int w = fl_build_level(level, (char (*)[FL_MAP_W_MAX])g->map);
     g->w = w;
     float sx = 3 * FL_TILE, sy = 13 * FL_TILE;
 
     for (int r = 0; r < FL_MAP_H; r++)
-        for (int c = 0; c < w && lv->rows[r][c]; c++)
+        for (int c = 0; c < w; c++)
         {
-            char ch = lv->rows[r][c];
+            char ch = (char)g->map[r][c];
             float x = (float)(c * FL_TILE), y = (float)(r * FL_TILE);
             tile_t t = T_EMPTY;
             ent_t *e;
@@ -1083,10 +1509,62 @@ void fs_load_level(game_t *g, int level, int keep_checkpoint)
                 case 'a': e = new_ent(g, E_BAT, x + 2, y, 12, 10); if (e) e->state = ES_WAIT; break;
                 case 'm': e = new_ent(g, E_PLAT_H, x, y, 48, 8); if (e) e->awake = 1; break;
                 case 'n': e = new_ent(g, E_PLAT_V, x, y, 48, 8); if (e) e->awake = 1; break;
-                default: break;
+                case 'M': t = T_QGIANT; break;
+                case 'P': t = T_SWITCH; break;
+                case 'Q': t = T_RED_ON; break;
+                case 'q': t = T_RED_OFF; break;
+                case 'b': t = T_BLUE_OFF; break;
+                case 'W': t = T_GATE; break;
+                case '&':
+                    t = T_STAR;
+                    if (g->nb_star < FL_NB_STARS)
+                    {
+                        g->star[g->nb_star].col = (int16_t)c;
+                        g->star[g->nb_star].row = (int16_t)r;
+                        g->nb_star++;
+                    }
+                    break;
+                case 'Z':
+                {
+                    int world = level / FL_PER_WORLD;
+                    e = new_ent(g, E_BOSS, x - 6, y + FL_TILE - 28, 28, 28);
+                    if (e)
+                    {
+                        g->boss = (int)(e - g->e);
+                        g->boss_max = 3 + (world >= 4) + (world == FL_NB_WORLDS - 1) - (g->easy ? 1 : 0);
+                        g->boss_hp = g->boss_max;
+                    }
+                    break;
+                }
+                default:
+                    if (ch >= '1' && ch <= '9')
+                    {
+                        t = T_WARP;
+                        if (g->nb_warp < FL_NB_WARP)
+                        {
+                            g->warp[g->nb_warp].col = (int16_t)c;
+                            g->warp[g->nb_warp].row = (int16_t)r;
+                            g->warp[g->nb_warp].id = (uint8_t)(ch - '0');
+                            g->nb_warp++;
+                        }
+                    }
+                    break;
             }
             g->map[r][c] = (uint8_t)t;
         }
+
+    /* étoiles numérotées de gauche à droite */
+    for (int i = 1; i < g->nb_star; i++)
+        for (int j = i; j > 0 && g->star[j].col < g->star[j - 1].col; j--)
+        {
+            int16_t tc = g->star[j].col, tr = g->star[j].row;
+            g->star[j] = g->star[j - 1];
+            g->star[j - 1].col = tc;
+            g->star[j - 1].row = tr;
+        }
+    for (int k = 0; k < g->nb_star; k++)
+        if (g->stars_got & (1u << k))
+            set_tile(g, g->star[k].col, g->star[k].row, T_EMPTY);
 
     if (had_check)
     {
@@ -1112,8 +1590,9 @@ void fs_load_level(game_t *g, int level, int keep_checkpoint)
     p->y = sy + FL_TILE - p->h;
     p->dir = 1;
     p->riding = -1;
+    p->giant = 0;
     p->safe_x = p->x;
-    p->safe_y = p->y;
+    p->safe_y = p->y + p->h;
 
     g->time_left = g->easy ? -1 : lv->time;
     g->time_sub = 0;
@@ -1185,6 +1664,32 @@ void fs_step(game_t *g, const finput_t *in)
                 player_die(g);
         }
     }
+    else if (g->state == GS_WARP)
+    {
+        /* descend dans le terrier, ressort de l'autre */
+        if (g->state_steps <= 24)
+            p->y += 1.0f;
+        if (g->state_steps == 24)
+        {
+            int tc = g->warp[g->warp_to].col, tr = g->warp[g->warp_to].row;
+            p->x = tc * FL_TILE + 8 - p->w / 2.0f;
+            p->y = (float)(tr * FL_TILE - p->h + 24);
+            cam_lead = 0;
+            camera_step(g, 1);
+        }
+        if (g->state_steps > 24)
+            p->y -= 1.0f;
+        if (g->state_steps >= 48)
+        {
+            int tr = g->warp[g->warp_to].row;
+            p->y = (float)(tr * FL_TILE - p->h);
+            p->vy = 0;
+            p->on_ground = 1;
+            p->prev_down = 1;               /* il faut relâcher bas pour repartir */
+            g->state = GS_PLAY;
+            g->state_steps = 0;
+        }
+    }
     else if (g->state == GS_DYING)
     {
         /* petit arrêt, puis Filou saute et tombe hors de l'écran */
@@ -1233,18 +1738,25 @@ void fs_step(game_t *g, const finput_t *in)
             else
                 continue;
         }
-        if (g->state == GS_DYING && e->type != E_FIREBALL)
-            continue;   /* tout se fige pendant la mort de Filou */
-        if (is_enemy(e->type))
+        if ((g->state == GS_DYING || g->state == GS_WARP) && e->type != E_FIREBALL)
+            continue;   /* tout se fige pendant la mort de Filou ou un terrier */
+        if (e->type == E_BOSS)
+        {
+            if (e->state == ES_FALLING)
+                enemy_step(g, e);
+            else
+                boss_step(g, e);
+        }
+        else if (is_enemy(e->type))
             enemy_step(g, e);
         else if (e->type == E_FIREBALL)
             fireball_step(g, e);
-        else
+        else if (is_item(e->type))
             item_step(g, e);
         if (e->type == E_NONE)
             continue;
         /* disparaît en tombant ou loin derrière la caméra */
-        if (e->y > FL_MAP_H * FL_TILE + 32 || e->x < g->cam_x - 200 ||
+        if (e->y > FL_MAP_H * FL_TILE + 32 || (e->x < g->cam_x - 200 && e->type != E_BOSS) ||
             (e->type == E_FIREBALL && (e->x > g->cam_x + FL_VIEW_W + 8 || e->x < g->cam_x - 16)))
             e->type = E_NONE;
     }
@@ -1252,6 +1764,6 @@ void fs_step(game_t *g, const finput_t *in)
         g->nb_ent--;
 
     parts_step(g);
-    if (g->state != GS_DYING)
+    if (g->state != GS_DYING && g->state != GS_WARP)
         camera_step(g, 0);
 }

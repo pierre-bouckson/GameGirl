@@ -39,6 +39,15 @@ static const note_t SND_F_SPRING[] = {{300, 25}, {500, 25}, {800, 25}, {1200, 25
 static const note_t SND_F_KICK[]  = {{1200, 20}, {500, 40}, {0, 0}};
 static const note_t SND_F_TICK[]  = {{2200, 12}, {0, 0}};
 static const note_t SND_F_HURRY[] = {{1319, 80}, {0, 40}, {1319, 80}, {0, 40}, {1319, 80}, {0, 0}};
+static const note_t SND_F_POUND[] = {{220, 25}, {110, 60}, {0, 0}};
+static const note_t SND_F_WARP[]  = {{880, 40}, {660, 40}, {440, 40}, {330, 40}, {220, 80}, {0, 0}};
+static const note_t SND_F_STAR[]  = {{1319, 60}, {1760, 60}, {2093, 60}, {2637, 180}, {0, 0}};
+static const note_t SND_F_SWITCH[] = {{600, 30}, {0, 20}, {900, 30}, {0, 20}, {1200, 60}, {0, 0}};
+static const note_t SND_F_GIANT[] = {{196, 80}, {262, 80}, {330, 80}, {392, 80}, {523, 80}, {659, 80}, {784, 240}, {0, 0}};
+static const note_t SND_F_BOSSHIT[] = {{330, 50}, {220, 50}, {330, 50}, {165, 120}, {0, 0}};
+static const note_t SND_F_BOSSWIN[] = {{523, 100}, {659, 100}, {784, 100}, {1047, 100}, {0, 40},
+                                       {1047, 100}, {1319, 100}, {1568, 360}, {0, 0}};
+static const note_t SND_F_WALLJ[] = {{700, 15}, {1000, 25}, {0, 0}};
 static const note_t SND_F_START[] = {{659, 90}, {784, 90}, {988, 90}, {1319, 200}, {0, 0}};
 static const note_t SND_F_ENDING[] = {{784, 140}, {988, 140}, {1175, 140}, {1568, 280}, {0, 60},
                                       {1319, 140}, {1568, 140}, {2093, 520}, {0, 0}};
@@ -49,20 +58,28 @@ static void game_sounds(uint32_t ev)
      * une mélodie en cours */
     if (ev & EV_DIE)            buzzer_play(SND_F_DIE);
     else if (ev & EV_CLEAR)     buzzer_play(SND_F_CLEAR);
+    else if (ev & EV_BOSSWIN)   buzzer_play(SND_F_BOSSWIN);
     else if (ev & EV_LIFE)      buzzer_play(SND_F_LIFE);
+    else if (ev & EV_GIANT)     buzzer_play(SND_F_GIANT);
     else if (ev & EV_GROW)      buzzer_play(SND_F_GROW);
+    else if (ev & EV_STAR)      buzzer_play(SND_F_STAR);
+    else if (ev & EV_BOSSHIT)   buzzer_play(SND_F_BOSSHIT);
+    else if (ev & EV_WARP)      buzzer_play(SND_F_WARP);
+    else if (ev & EV_SWITCH)    buzzer_play(SND_F_SWITCH);
     else if (ev & EV_HURT)      buzzer_play(SND_F_HURT);
     else if (ev & EV_HURRY)     buzzer_play(SND_F_HURRY);
     else if (ev & EV_CHECK)     buzzer_play(SND_F_CHECK);
     else if (ev & EV_ITEM)      buzzer_play(SND_F_ITEM);
     else if (ev & EV_BREAK)     buzzer_play(SND_F_BREAK);
     else if (ev & EV_STOMP)     buzzer_play(SND_F_STOMP);
+    else if (ev & EV_POUND)     buzzer_play(SND_F_POUND);
     else if (ev & EV_SPRING)    buzzer_play(SND_F_SPRING);
     else if (ev & EV_KICK)      buzzer_play(SND_F_KICK);
     else if (ev & EV_GEM)       buzzer_play(SND_F_GEM);
     else if (buzzer_playing())  return;
     else if (ev & EV_FIRE)      buzzer_play(SND_F_FIRE);
     else if (ev & EV_JUMP)      buzzer_play(SND_F_JUMP);
+    else if (ev & EV_WALLJ)     buzzer_play(SND_F_WALLJ);
     else if (ev & EV_BUMP)      buzzer_play(SND_F_BUMP);
     else if (ev & EV_TICK)      buzzer_play(SND_F_TICK);
 }
@@ -135,10 +152,44 @@ static uint32_t best_score(void)
 
 static int unlocked_levels(void)
 {
-    uint32_t u = storage_get(STORAGE_FILOU_LEVEL);
-    if (u == STORAGE_EMPTY || u >= FL_NB_LEVELS)
+    uint32_t u = storage_get(STORAGE_FILOU_PROGRESS);
+    if (u == STORAGE_EMPTY)
+    {
+        /* version à 6 niveaux : on reprend sa progression, une seule fois */
+        static const uint8_t old_to_new[6] = {0, 1, 8, 12, 13, 28};
+        uint32_t old = storage_get(STORAGE_FILOU_LEVEL);
+        u = (old != STORAGE_EMPTY && old < 6) ? old_to_new[old] : 0;
+        if (u > 0)
+            storage_set(STORAGE_FILOU_PROGRESS, u);
+    }
+    if (u >= FL_NB_LEVELS)
         return 0;
     return (int)u;
+}
+
+/* Étoiles déjà trouvées d'un niveau : bit k = étoile k. Rangées inversées
+ * dans 3 clés (une par étoile, bit n = niveau n). */
+static const storage_key_t star_keys[FL_NB_STARS] = {
+    STORAGE_FILOU_STARS1, STORAGE_FILOU_STARS2, STORAGE_FILOU_STARS3};
+
+static uint8_t level_stars(int level)
+{
+    uint8_t m = 0;
+    for (int k = 0; k < FL_NB_STARS; k++)
+        if (!(storage_get(star_keys[k]) & (1UL << level)))
+            m |= (uint8_t)(1u << k);
+    return m;
+}
+
+static void save_stars(int level, uint8_t got)
+{
+    for (int k = 0; k < FL_NB_STARS; k++)
+        if (got & (1u << k))
+        {
+            uint32_t v = storage_get(star_keys[k]);
+            if (v & (1UL << level))
+                storage_set(star_keys[k], v & ~(1UL << level));
+        }
 }
 
 /* Enregistre le score s'il bat le record (jamais en mode facile) */
@@ -179,7 +230,7 @@ static int level_select(int level)
     press_b();
     while (1)
     {
-        fd_level_select(level, unlocked, easy_mode(), HAL_GetTick() - t0);
+        fd_level_select(level, unlocked, easy_mode(), HAL_GetTick() - t0, level_stars(level));
         gfx_present();
         if (new_selection())
         {
@@ -282,19 +333,26 @@ static int play_level(void)
     }
 }
 
+static void load_level(int level, int keep_checkpoint)
+{
+    fs_load_level(&game, level, keep_checkpoint);
+    game.stars_saved = level_stars(level);
+}
+
 static void play_game(int level)
 {
     fs_new_game(&game, easy_mode());
-    fs_load_level(&game, level, 0);
+    load_level(level, 0);
     while (1)
     {
         level_intro();
         int r = play_level();
         if (r == LEVEL_CLEAR)
         {
+            save_stars(level, game.stars_got);
             level++;
             if (level > unlocked_levels() && level < FL_NB_LEVELS)
-                storage_set(STORAGE_FILOU_LEVEL, (uint32_t)level);
+                storage_set(STORAGE_FILOU_PROGRESS, (uint32_t)level);
             if (level >= FL_NB_LEVELS)
             {
                 buzzer_play(SND_F_ENDING);
@@ -302,7 +360,7 @@ static void play_game(int level)
                 wait_a_screen(1, game.score, rec);
                 return;
             }
-            fs_load_level(&game, level, 0);
+            load_level(level, 0);
         }
         else
         {
@@ -314,7 +372,7 @@ static void play_game(int level)
                 return;
             }
             game.p.form = FORM_SMALL;   /* on repart petit (grand en mode facile) */
-            fs_load_level(&game, level, 1);
+            load_level(level, 1);
         }
     }
 }
