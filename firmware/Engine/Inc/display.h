@@ -43,9 +43,9 @@ void display_draw_pixel(uint16_t x, uint16_t y, uint16_t color);
 void display_draw_char(uint16_t x, uint16_t y, char c, uint16_t fg, uint16_t bg);
 void display_draw_string(uint16_t x, uint16_t y, const char *str, uint16_t fg, uint16_t bg);
 
-/* Ligne entière de LCD_W pixels à la hauteur y : bien plus rapide que
- * LCD_W appels à display_draw_pixel, pour les jeux qui calculent tout l'écran */
-void display_draw_row(uint16_t y, const uint16_t *pixels);
+/* Image entière de LCD_W x LCD_H pixels (alignée sur 4 octets) copiée d'un bloc
+ * dans le back buffer, avec la rotation de l'écran : voir gfx.h */
+void display_blit(const uint16_t *frame);
 
 /* Affiche le back buffer au prochain vertical blanking, puis échange les buffers.
  * Point de passage des jeux : surveille aussi la batterie / l'inactivité

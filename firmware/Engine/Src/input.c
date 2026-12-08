@@ -57,3 +57,25 @@ uint16_t joy_expo(uint16_t raw)
 
     return (uint16_t)(JOY_CENTER + n * half + 0.5f);
 }
+bool button_a(void)
+{
+    return HAL_GPIO_ReadPin(GPIOA, GPIO_PIN_0) == GPIO_PIN_SET;
+}
+
+bool button_b(void)
+{
+    static bool ready = false;
+    if (!ready)
+    {
+        /* PE2 : bouton B du PCB, pull-down externe R24 ; celui de la puce en plus
+         * pour la carte DISC1, où la broche est en l'air */
+        __HAL_RCC_GPIOE_CLK_ENABLE();
+        GPIO_InitTypeDef gpio = {0};
+        gpio.Pin = GPIO_PIN_2;
+        gpio.Mode = GPIO_MODE_INPUT;
+        gpio.Pull = GPIO_PULLDOWN;
+        HAL_GPIO_Init(GPIOE, &gpio);
+        ready = true;
+    }
+    return HAL_GPIO_ReadPin(GPIOE, GPIO_PIN_2) == GPIO_PIN_SET;
+}

@@ -26,7 +26,9 @@ typedef enum {
     STORAGE_BEST_TETRIS,
     STORAGE_BEST_SNAKE,
     STORAGE_BEST_2048,
-    STORAGE_BEST_KART,      /* meilleur temps de course, en ms */
+    STORAGE_BEST_KART,      /* obsolète (premier Kart) : ne plus utiliser */
+    STORAGE_BEST_KART_T1,   /* Turbo Kart, meilleur temps de course en ms : Vallée Verte */
+    STORAGE_BEST_KART_T2,   /* ... Dunes Dorées */
     STORAGE_NB_KEYS
 } storage_key_t;
 
