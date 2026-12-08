@@ -1,5 +1,6 @@
 #include "main.h"
 #include "buzzer.h"
+#include "input.h"
 #include "power.h"
 #include "storage.h"
 
@@ -161,4 +162,5 @@ void HAL_IncTick(void)
     uwTick += uwTickFreq;
     buzzer_tick();
     power_tick();   /* repère les actions du joueur pour la mise en veille */
+    input_tick();   /* anti-rebond du joystick */
 }
