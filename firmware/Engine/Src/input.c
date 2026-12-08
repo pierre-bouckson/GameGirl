@@ -56,13 +56,34 @@ static int filter_axis(axis_filter_t *f, int d, uint32_t now)
  * souvent ne rate pas le passage au centre, et donc pas le rebond qui suit */
 static axis_filter_t filter_x, filter_y;
 
+/* Filtres des lectures analogiques : seuil bas, axes indépendants */
+static axis_filter_t analog_x, analog_y;
+static volatile int rebound_x, rebound_y;
+
+static int analog_dir(uint16_t raw)
+{
+    int v = (int)raw - JOY_CENTER;
+    return v > JOY_REBOUND_THRESHOLD ? 1 : (v < -JOY_REBOUND_THRESHOLD ? -1 : 0);
+}
+
+/* Direction ignorée en ce moment (rebond), 0 sinon */
+static int analog_rebound(axis_filter_t *f, int d, uint32_t now)
+{
+    return filter_axis(f, d, now) == 0 && d != 0 ? d : 0;
+}
+
 void input_tick(void)
 {
     uint32_t now = HAL_GetTick();
     joy_mv_t d = raw_direction();
     filter_axis(&filter_x, d.x, now);
     filter_axis(&filter_y, d.y, now);
+    rebound_x = analog_rebound(&analog_x, analog_dir(joy_raw_x()), now);
+    rebound_y = analog_rebound(&analog_y, analog_dir(joy_raw_y()), now);
 }
+
+int joy_rebound_x(void) { return rebound_x; }
+int joy_rebound_y(void) { return rebound_y; }
 
 joy_mv_t selection_joy()
 {
