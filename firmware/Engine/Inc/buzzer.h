@@ -5,8 +5,9 @@
 #include <stdbool.h>
 
 /* Buzzer magnétique passif BZ1 (MLT-8530, résonance ~2,7 kHz) piloté par le
- * N-MOS Q2 sur PB14 = TIM12_CH1 (AF9). Le PWM à 50 % donne la note ; un
- * rapport cyclique nul coupe le son.
+ * N-MOS Q2 sur PB14 = TIM12_CH1 (AF9). La fréquence du PWM donne la note,
+ * son rapport cyclique le volume : 50 % au plus fort, moins pour un son plus
+ * faible ; un rapport cyclique nul coupe le son.
  *
  * Tout est non bloquant : buzzer_play() lance une mélodie que buzzer_tick()
  * fait avancer chaque milliseconde depuis le SysTick (HAL_IncTick, buzzer.c). */
@@ -31,12 +32,17 @@ void buzzer_stop(void);
 /* Vrai tant qu'une mélodie est en cours */
 bool buzzer_playing(void);
 
-/* Mode muet : les mélodies avancent toujours, mais sans son. buzzer_init()
- * relit l'état sauvegardé en flash (storage.c), buzzer_save() l'y écrit
- * seulement s'il a changé. */
+/* Volume 0..BUZZER_VOLUME_MAX ; 0 = muet : les mélodies avancent toujours,
+ * mais sans son. buzzer_init() relit le volume sauvegardé en flash
+ * (storage.c), buzzer_save() l'y écrit seulement s'il a changé. */
+#define BUZZER_VOLUME_MAX 3
+void buzzer_set_volume(uint8_t volume);
+uint8_t buzzer_volume(void);
+void buzzer_save(void);
+
+/* Muet = volume 0 ; rétablir le son reprend le dernier volume non nul */
 void buzzer_set_mute(bool mute);
 bool buzzer_muted(void);
-void buzzer_save(void);
 
 /* Appelée chaque milliseconde par HAL_IncTick */
 void buzzer_tick(void);

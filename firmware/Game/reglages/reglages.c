@@ -93,12 +93,17 @@ static void draw_screen(void)
              (level < BACKLIGHT_MAX) ? '>' : ' ');
     draw_centered(10, line, COLOR_WHITE);
 
-    /* Son */
+    /* Son : volume 0 (coupé) à BUZZER_VOLUME_MAX */
+    uint8_t vol = buzzer_volume();
     draw_label(13, "SON", ITEM_SOUND);
-    if (buzzer_muted())
-        draw_centered(15, "< COUPE >", COLOR_RED);
+    if (vol == 0)
+        draw_centered(15, "  COUPE  >", COLOR_RED);
     else
-        draw_centered(15, "< ACTIVE >", COLOR_SOUND_ON);
+    {
+        static const char *const names[BUZZER_VOLUME_MAX + 1] = {"", "FAIBLE", "MOYEN", "FORT"};
+        snprintf(line, sizeof line, "< %s %c", names[vol], vol < BUZZER_VOLUME_MAX ? '>' : ' ');
+        draw_centered(15, line, COLOR_SOUND_ON);
+    }
 
     /* Mode facile */
     draw_label(18, "MODE FACILE", ITEM_EASY);
@@ -137,7 +142,7 @@ static void draw_screen(void)
 void menu_reglages(void)
 {
     uint8_t level_at_start = backlight_get();
-    bool muted_at_start = buzzer_muted();
+    uint8_t volume_at_start = buzzer_volume();
     bool easy_at_start = easy_mode();
     uint32_t last_battery = HAL_GetTick();
 
@@ -170,13 +175,17 @@ void menu_reglages(void)
                 backlight_set(backlight_get() + mv.y);   /* Y = 1 = droite = plus lumineux */
                 buzzer_play(SND_MOVE);
             }
+            else if (cursor == ITEM_SOUND)
+            {
+                int v = buzzer_volume() + mv.y;   /* Y = 1 = droite = plus fort */
+                if (v >= 0 && v <= BUZZER_VOLUME_MAX)
+                    buzzer_set_volume((uint8_t)v);
+                buzzer_play(SND_SELECT);   /* bip d'essai au nouveau volume */
+            }
             else
             {
-                if (cursor == ITEM_SOUND)
-                    buzzer_set_mute(!buzzer_muted());
-                else
-                    easy_set(!easy_mode());
-                buzzer_play(SND_SELECT);   /* inaudible si on vient de couper le son */
+                easy_set(!easy_mode());
+                buzzer_play(SND_SELECT);
             }
             draw_screen();
         }
@@ -190,7 +199,7 @@ void menu_reglages(void)
         HAL_Delay(FRAME_MS);
     }
 
-    if (backlight_get() != level_at_start || buzzer_muted() != muted_at_start ||
+    if (backlight_get() != level_at_start || buzzer_volume() != volume_at_start ||
         easy_mode() != easy_at_start)
     {
         display_clear(COLOR_BLACK);

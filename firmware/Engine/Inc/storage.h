@@ -20,12 +20,15 @@
 
 typedef enum {
     STORAGE_EASY = 0,       /* mode facile : 1 = actif */
-    STORAGE_MUTE,           /* son coupé : 1 = muet */
+    STORAGE_MUTE,           /* ancien son coupé (1 = muet), lu seulement si STORAGE_VOLUME est vide */
     STORAGE_BACKLIGHT,      /* luminosité 1..10 */
     STORAGE_BEST_FLAPPY,
     STORAGE_BEST_TETRIS,
     STORAGE_BEST_SNAKE,
     STORAGE_BEST_2048,
+    /* Numéro fixe, le même sur toutes les branches : les clés ajoutées
+     * ailleurs se placent avant lui sans le décaler (elles doivent rester < 24) */
+    STORAGE_VOLUME = 24,    /* volume du buzzer 0..3 (0 = muet), remplace STORAGE_MUTE */
     STORAGE_NB_KEYS
 } storage_key_t;
 
