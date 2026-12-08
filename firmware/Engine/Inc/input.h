@@ -12,6 +12,15 @@
  * À augmenter si le joystick déclenche tout seul. */
 #define JOY_DEADZONE 500
 
+/* Rebond : relâché, le stick revient au centre poussé par son ressort et le
+ * dépasse un instant de l'autre côté. Pendant ce délai après le retour au
+ * centre, la direction opposée à celle qu'on vient de quitter est ignorée. */
+#define JOY_REBOUND_MS 150
+
+/* Même filtre pour les jeux qui lisent le stick en analogique (joy_raw_x/y),
+ * à partir de ce petit écart au centre */
+#define JOY_REBOUND_THRESHOLD 250
+
 /* Force de la courbe exponentielle : 0.0 = linéaire, 1.0 = cubique pure.
  * Plus elle est forte, moins le stick est sensible autour du centre. */
 #define JOY_EXPO   0.6f
@@ -43,7 +52,17 @@ typedef struct joy_mv
 
 joy_mv_t get_joy(void);
 
+/* Direction -1/0/1 par axe (un seul axe à la fois), sans le rebond du ressort */
 joy_mv_t selection_joy();
+
+/* Suit le stick pour l'anti-rebond : appelé chaque ms par HAL_IncTick (buzzer.c) */
+void input_tick(void);
+
+/* Pour une lecture analogique : direction (-1/1) de l'axe à ignorer car c'est
+ * le rebond du ressort, 0 sinon. Ex. : ignorer v si (v > 0 ? 1 : -1) ==
+ * joy_rebound_y(). */
+int joy_rebound_x(void);
+int joy_rebound_y(void);
 
 bool new_selection();
 
