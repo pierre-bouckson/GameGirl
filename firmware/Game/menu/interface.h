@@ -11,7 +11,7 @@
 #define TITLE_FIRST_ROW 1    /* "GAME" lignes 1-5, "GIRL" lignes 7-11 */
 #define TITLE_LAST_ROW  11
 #define TITLE_LETTER_H  5
-#define HINT_ROW        37
+#define HINT_ROW        38
 
 /* Pourcentage de batterie, écrit par-dessus le cadre du haut (" 100% " = 6 cases) */
 #define BATTERY_ROW     0
@@ -28,7 +28,8 @@
 #define TILE_ICON_LAST  2
 #define TILE_NAME_ROW   3    /* ligne du nom, relative à la tuile */
 
-/* Une tuile par jeu (+ les réglages), dans cet ordre : 2 par rangée */
+/* Une tuile par jeu (+ les réglages), dans cet ordre : 2 par rangée, les
+ * rangées collées les unes aux autres pour garder le grand titre */
 typedef enum
 {
     GAME_SNAKE,
@@ -38,6 +39,7 @@ typedef enum
     GAME_ROCKET,
     GAME_TETRIS,
     GAME_FLAPPY,
+    GAME_KART,
     GAME_REGLAGES,   /* pas un jeu : luminosité et batterie */
     TILE_COUNT
 } game_id_t;

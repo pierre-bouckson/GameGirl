@@ -6,6 +6,7 @@
 #include "pong.h"
 #include "tetris.h"
 #include "flappy.h"
+#include "kart.h"
 #include "reglages.h"
 #include "battery.h"
 #include "backlight.h"
@@ -31,7 +32,8 @@ static const uint16_t tile_accent[TILE_COUNT] = {
     RGB565(80, 220, 100), RGB565(80, 200, 255),    /* Snake, Pong */
     RGB565(255, 160, 60), RGB565(255, 215, 60),    /* 2048, Puissance4 */
     RGB565(180, 120, 255), RGB565(60, 220, 230),   /* Rocket, Tetris */
-    RGB565(255, 120, 80), RGB565(200, 200, 215)};  /* Flappy, Réglages */
+    RGB565(255, 120, 80), RGB565(255, 90, 170),    /* Flappy, Kart */
+    RGB565(200, 200, 215)};                        /* Réglages */
 
 /* Texte de batterie affiché au dernier print_menu(), pour ne redessiner que s'il change */
 static char battery_text[8] = "";
@@ -39,7 +41,7 @@ static char battery_text[8] = "";
 /* Appels de menu_tick() entre deux mesures de batterie (boucle du menu = 100 ms) */
 #define BATTERY_TICKS 20
 
-/* Tuile sélectionnée : rangée 0..3 et colonne 0..1 (la rangée 3 n'a qu'une tuile) */
+/* Tuile sélectionnée : rangée 0..4 et colonne 0..1 (la rangée 4 n'a qu'une tuile) */
 static uint8_t sel_row = 0;
 static uint8_t sel_col = 0;
 
@@ -227,6 +229,7 @@ void start_game(void)
         case GAME_PONG:       entry = menu_pong;       break;
         case GAME_TETRIS:     entry = menu_tetris;     break;
         case GAME_FLAPPY:     entry = menu_flappy;     break;
+        case GAME_KART:       entry = menu_kart;       break;
         case GAME_REGLAGES:   entry = menu_reglages;   break;
         default:              return;   /* pas encore de jeu */
     }

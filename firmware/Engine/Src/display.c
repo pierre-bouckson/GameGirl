@@ -85,6 +85,21 @@ void display_draw_string(uint16_t x, uint16_t y, const char *str, uint16_t fg, u
   }
 }
 
+void display_draw_row(uint16_t y, const uint16_t *pixels)
+{
+  if (y >= LCD_H)
+    return;
+
+#if DISPLAY_ROTATE_180
+  /* Ligne LCD_H-1-y du buffer, parcourue de droite à gauche */
+  uint16_t *dst = back_buffer + (LCD_H - 1 - y) * LCD_W + (LCD_W - 1);
+  for (uint16_t x = 0; x < LCD_W; x++)
+    *dst-- = pixels[x];
+#else
+  memcpy(back_buffer + y * LCD_W, pixels, LCD_W * 2);
+#endif
+}
+
 void display_swap_nopoll(void)
 {
   HAL_LTDC_SetAddress_NoReload(&hltdc, (uint32_t)back_buffer, 0);

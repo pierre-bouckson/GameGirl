@@ -26,6 +26,7 @@ typedef enum {
     STORAGE_BEST_TETRIS,
     STORAGE_BEST_SNAKE,
     STORAGE_BEST_2048,
+    STORAGE_BEST_KART,      /* meilleur temps de course, en ms */
     STORAGE_NB_KEYS
 } storage_key_t;
 

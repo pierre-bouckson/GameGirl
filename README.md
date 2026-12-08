@@ -12,6 +12,7 @@ I create this gamegirl for my nieces & for my personnal pleasure
 - 2048
 - tetris
 - rocket
+- kart
 - puissance 4
 - casse briques
 - demineur
