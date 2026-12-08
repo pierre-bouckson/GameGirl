@@ -14,7 +14,8 @@
 #define MAX_FALL    5.5f
 #define MOVE_MAX    2.3f     /* stick à fond ; plus lent s'il est peu incliné (pas de course) */
 #define ACC_GROUND  0.07f
-#define ACC_AIR     0.05f
+#define ACC_AIR     0.08f
+#define AIR_TURN    0.20f    /* demi-tour en l'air : freine vite dans l'autre sens */
 #define FRICTION    0.08f
 #define SKID        0.16f
 #define JUMP_V      5.25f
@@ -807,6 +808,12 @@ static void player_step(game_t *g, const finput_t *in)
         float target = maxv * amount;
         if (p->on_ground && p->vx * dir < -0.3f)
             p->vx += dir * SKID * (ice ? ICE_ACC : 1);   /* dérapage */
+        else if (!p->on_ground && p->vx * dir < 0)
+        {
+            p->vx += dir * AIR_TURN;                     /* change de direction en plein saut */
+            if (p->vx * dir > target)
+                p->vx = dir * target;
+        }
         else if (p->vx * dir < target)
         {
             p->vx += dir * acc;
@@ -819,8 +826,7 @@ static void player_step(game_t *g, const finput_t *in)
             if (p->vx * dir < target)
                 p->vx = dir * target;
         }
-        if (p->on_ground || p->vx * dir >= 0)
-            p->dir = (int8_t)dir;
+        p->dir = (int8_t)dir;   /* se retourne tout de suite, même en l'air */
     }
     else if (p->on_ground)
     {
