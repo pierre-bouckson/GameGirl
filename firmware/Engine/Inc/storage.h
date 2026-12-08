@@ -27,8 +27,10 @@ typedef enum {
     STORAGE_BEST_SNAKE,
     STORAGE_BEST_2048,
     STORAGE_BEST_KART,      /* obsolète (premier Kart) : ne plus utiliser */
-    STORAGE_BEST_KART_T1,   /* Turbo Kart, meilleur temps de course en ms : Vallée Verte */
-    STORAGE_BEST_KART_T2,   /* ... Dunes Dorées */
+    STORAGE_BEST_KART_T1,   /* obsolète (Turbo Kart, Vallée Verte) : ne plus utiliser */
+    STORAGE_BEST_KART_T2,   /* obsolète (Turbo Kart, Dunes Dorées) : ne plus utiliser */
+    STORAGE_BEST_FILOU,     /* Filou, meilleur score */
+    STORAGE_FILOU_LEVEL,    /* Filou, dernier niveau débloqué (0 = le premier) */
     STORAGE_NB_KEYS
 } storage_key_t;
 

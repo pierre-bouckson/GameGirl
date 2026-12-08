@@ -5,7 +5,7 @@
 #include "display.h"
 
 /* Moteur de rendu logiciel pour les jeux qui redessinent tout l'écran à
- * chaque image (Turbo Kart) :
+ * chaque image (Filou) :
  *
  *  - on dessine dans gfx_fb, une image de 240 x 320 en SRAM interne (accès
  *    sans attente, lecture-modification-écriture possible pour les ombres et

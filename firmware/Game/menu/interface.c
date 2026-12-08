@@ -36,9 +36,9 @@ const char menu[MENU_ROWS][MENU_COLS + 1] =
     {"| |  Rocket  |  |  Tetris  | |"},   /* 26 */
     {"| +----------+  +----------+ |"},   /* 27 */
     {"| +----------+  +----------+ |"},   /* 28 */
-    {"| |GG   YWR  |  |W.W.  B   | |"},   /* 29 */
-    {"| |    YY  GG|  |.W.W DRRRD| |"},   /* 30 */
-    {"| |  Flappy  |  |   Kart   | |"},   /* 31 */
+    {"| |GG   YWR  |  | YY  R  C | |"},   /* 29 */
+    {"| |    YY  GG|  |GGGG  GGGG| |"},   /* 30 */
+    {"| |  Flappy  |  |  Filou   | |"},   /* 31 */
     {"| +----------+  +----------+ |"},   /* 32 */
     {"|        +----------+        |"},   /* 33 */
     {"|        | Y.Y GGGD |        |"},   /* 34 */
@@ -55,6 +55,6 @@ const tile_pos_t tile_pos[TILE_COUNT] =
     {13, 2}, {13, 16},   /* Snake, Pong */
     {18, 2}, {18, 16},   /* 2048, Puissance4 */
     {23, 2}, {23, 16},   /* Rocket, Tetris */
-    {28, 2}, {28, 16},   /* Flappy, Kart */
+    {28, 2}, {28, 16},   /* Flappy, Filou */
     {33, 9},             /* Réglages, seuls et centrés sur la dernière rangée */
 };
