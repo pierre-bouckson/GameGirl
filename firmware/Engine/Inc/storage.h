@@ -46,6 +46,10 @@ typedef enum {
     /* Numéro fixe, le même sur toutes les branches : les clés ajoutées
      * ailleurs se placent avant lui sans le décaler (elles doivent rester < 24) */
     STORAGE_VOLUME = 24,    /* volume du buzzer 0..3 (0 = muet), remplace STORAGE_MUTE */
+    /* Bestioles : la partie entière (save_t de best.h), un mot par clé, à
+     * partir du numéro fixe 32 ; les clés 25..31 restent libres */
+    STORAGE_BEST_FIRST = 32,
+    STORAGE_BEST_LAST = STORAGE_BEST_FIRST + 255,
     STORAGE_NB_KEYS
 } storage_key_t;
 

@@ -40,11 +40,11 @@ const char menu[MENU_ROWS][MENU_COLS + 1] =
     {"| |    YY  GG|  |GGGG  GGGG| |"},   /* 30 */
     {"| |  Flappy  |  |  Filou   | |"},   /* 31 */
     {"| +----------+  +----------+ |"},   /* 32 */
-    {"|        +----------+        |"},   /* 33 */
-    {"|        | Y.Y GGGD |        |"},   /* 34 */
-    {"|        |  Y  GGGD |        |"},   /* 35 */
-    {"|        | Reglages |        |"},   /* 36 */
-    {"|        +----------+        |"},   /* 37 */
+    {"| +----------+  +----------+ |"},   /* 33 */
+    {"| | GG  WRRW |  | Y.Y GGGD | |"},   /* 34 */
+    {"| |GGGG  RR  |  |  Y  GGGD | |"},   /* 35 */
+    {"| |Bestioles |  | Reglages | |"},   /* 36 */
+    {"| +----------+  +----------+ |"},   /* 37 */
     {"|   < JOYSTICK : CHOISIR >   |"},   /* 38 */
     {"+============================+"},   /* 39 */
 };
@@ -56,5 +56,5 @@ const tile_pos_t tile_pos[TILE_COUNT] =
     {18, 2}, {18, 16},   /* 2048, Puissance4 */
     {23, 2}, {23, 16},   /* Rocket, Tetris */
     {28, 2}, {28, 16},   /* Flappy, Filou */
-    {33, 9},             /* Réglages, seuls et centrés sur la dernière rangée */
+    {33, 2}, {33, 16},   /* Bestioles, Réglages */
 };

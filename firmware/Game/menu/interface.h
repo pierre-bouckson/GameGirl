@@ -40,6 +40,7 @@ typedef enum
     GAME_TETRIS,
     GAME_FLAPPY,
     GAME_FILOU,
+    GAME_BESTIOLES,
     GAME_REGLAGES,   /* pas un jeu : luminosité et batterie */
     TILE_COUNT
 } game_id_t;
