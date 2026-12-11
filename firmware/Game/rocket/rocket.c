@@ -21,6 +21,15 @@
 #define PERIOD_MS        45
 #define PERIOD_BOOST_MS  10
 
+/* Pilotage : l'inclinaison du joystick donne la vitesse de la fusée, et non
+ * plus sa position (une position absolue faisait sauter la fusée de plusieurs
+ * colonnes au moindre geste, et le bruit de l'ADC la faisait trembler).
+ * Vitesse en colonnes par ligne de défilement : 0,75 suffit déjà pour suivre
+ * tout le circuit, le maximum laisse de la marge pour rattraper un écart. */
+#define STEER_DEADZONE   350     /* zone morte autour du centre (valeur ADC) */
+#define STEER_MAX_SPEED  1.5f    /* colonnes par ligne, joystick à fond */
+#define EASY_MAX_SPEED   1.2f
+
 /* Mode facile : défilement plus lent et route élargie de chaque côté */
 #define EASY_PERIOD_MS   70
 #define EASY_WIDEN       5      /* colonnes ajoutées de chaque côté de la route */
@@ -61,6 +70,28 @@ static int edge_right(uint32_t idx)
 {
     int e = rocket_edges[idx][1] + widen;
     return (e > SCREEN_W - 1) ? SCREEN_W - 1 : e;
+}
+
+/* Vitesse de la fusée (colonnes par ligne) selon l'inclinaison de l'axe Y.
+ * Courbe quadratique : les petits mouvements donnent des corrections fines. */
+static float steer_speed(float max_speed)
+{
+    int v = (int)joy_raw_y() - JOY_CENTER;
+    int d = v > 0 ? 1 : -1;
+
+    /* Rebond du ressort au relâchement : ignoré, comme le demande input.h */
+    if (v == 0 || d == joy_rebound_y())
+        return 0.0f;
+
+    int mag = v > 0 ? v : -v;
+    if (mag <= STEER_DEADZONE)
+        return 0.0f;
+
+    float half = (v > 0) ? (JOY_MAX - JOY_CENTER) : JOY_CENTER;
+    float n = (float)(mag - STEER_DEADZONE) / (half - STEER_DEADZONE);
+    if (n > 1.0f)
+        n = 1.0f;
+    return d * max_speed * n * n;
 }
 
 static void term_clear(void)
@@ -147,6 +178,8 @@ void menu_rocket(void)
     uint32_t last_tick;
 
     widen = easy_mode() ? EASY_WIDEN : 0;
+    float max_speed = easy_mode() ? EASY_MAX_SPEED : STEER_MAX_SPEED;
+    float rocket_x = SCREEN_W / 2;   /* position en colonnes, part du centre */
 
     consume_button();
     term_clear();
@@ -171,9 +204,13 @@ void menu_rocket(void)
         j++;
         uint32_t score = j * coef;
 
-        /* Comme dans le menu, l'axe Y du joystick donne la gauche / droite de l'écran.
-         * La courbe expo rend la fusée moins nerveuse autour du centre. */
-        uint16_t x_position = (uint32_t)joy_expo(joy_raw_y()) * (SCREEN_W - 1) / ADC_MAX;
+        /* L'axe Y du joystick fait glisser la fusée à gauche / à droite */
+        rocket_x += steer_speed(max_speed);
+        if (rocket_x < 0.0f)
+            rocket_x = 0.0f;
+        if (rocket_x > SCREEN_W - 1)
+            rocket_x = SCREEN_W - 1;
+        uint16_t x_position = (uint16_t)(rocket_x + 0.5f);
 
         /* Collision, une fois la fusée entrée sur le circuit */
         if (j > CAR_ROW)
