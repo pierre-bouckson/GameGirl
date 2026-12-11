@@ -34,6 +34,22 @@
 #define GIANT_H     44
 #define ICE_ACC     0.35f    /* sol glissant : accélération et freinage réduits */
 #define ICE_FRIC    0.2f
+#define TRAMP_V     6.0f     /* trampoline : toujours le même rebond, ~5,5 cases */
+#define ROCKET_V    1.5f
+#define CANNON_EVERY 210     /* pas entre deux tirs d'un canon */
+#define FCLOUD_HOLD 40       /* pas posé sur un nuage fragile avant qu'il se dissipe */
+#define FCLOUD_BACK 180      /* pas avant qu'il revienne */
+#define CRUMBLE_HOLD 26      /* plateforme qui s'effondre : pas avant de tomber */
+#define CRUMBLE_BACK 240
+#define FAN_RANGE   7        /* cases de vent au-dessus d'un ventilateur */
+#define FAN_ACC     0.9f
+#define FAN_VMAX    3.8f
+#define CONV_V      1.0f     /* tapis roulant, px / pas */
+#define SWIM_GRAV   0.07f    /* dans l'eau : on coule doucement */
+#define SWIM_FALL   1.4f
+#define SWIM_V      2.7f     /* une brasse */
+#define SWIM_OUT_V  5.2f     /* brasse à la surface : bondit hors de l'eau */
+#define SWIM_MAX    0.7f     /* vitesse de marche dans l'eau (fraction) */
 
 #define SMALL_W 10
 #define SMALL_H 14
@@ -54,11 +70,17 @@ tile_t fs_tile(const game_t *g, int col, int row)
 {
     if (col < 0 || col >= g->w)
         return T_STONE;                     /* murs invisibles aux deux bouts */
-    if (row >= FL_MAP_H)
+    if (row >= g->h)
         return T_EMPTY;
     if (row < 0)
         row = 0;                            /* au-dessus de la carte : comme la ligne 0 */
-    return (tile_t)g->map[row][col];
+    return (tile_t)FL_AT(g, row, col);
+}
+
+/* Traversables par en dessous : planches et nuages */
+static int oneway(tile_t t)
+{
+    return t == T_PLANK || t == T_CLOUD || t == T_FCLOUD;
 }
 
 static int tile_solid(tile_t t)
@@ -68,6 +90,9 @@ static int tile_solid(tile_t t)
         case T_GROUND: case T_STONE: case T_BRICK: case T_QGEM: case T_QPOWER:
         case T_QLIFE: case T_QMULTI: case T_USED: case T_SPRING: case T_COL_TOP: case T_COL:
         case T_QGIANT: case T_SWITCH: case T_RED_ON: case T_BLUE_ON: case T_WARP: case T_GATE:
+        case T_QSTAR: case T_PIPE_TL: case T_PIPE_TR: case T_PIPE_L: case T_PIPE_R:
+        case T_CANNON: case T_TRAMP: case T_CRUMBLE: case T_FAN: case T_CONV_R: case T_CONV_L:
+        case T_BLINK_A: case T_BLINK_B:
             return 1;
         default:
             return 0;
@@ -76,15 +101,15 @@ static int tile_solid(tile_t t)
 
 int fs_solid(const game_t *g, int col, int row)
 {
-    if (row < 0 && (col >= 0 && col < g->w) && !tile_solid((tile_t)g->map[0][col]))
+    if (row < 0 && (col >= 0 && col < g->w) && !tile_solid((tile_t)FL_AT(g, 0, col)))
         return 0;
     return tile_solid(fs_tile(g, col, row));
 }
 
 static void set_tile(game_t *g, int col, int row, tile_t t)
 {
-    if (col >= 0 && col < g->w && row >= 0 && row < FL_MAP_H)
-        g->map[row][col] = (uint8_t)t;
+    if (col >= 0 && col < g->w && row >= 0 && row < g->h)
+        FL_AT(g, row, col) = (uint8_t)t;
 }
 
 /* ---- Particules et points ---------------------------------------------------------- */
@@ -129,12 +154,7 @@ static void collect_gem(game_t *g)
 {
     g->gems++;
     g->score += 50;
-    g->events |= EV_GEM;
-    if (g->gems >= 100)
-    {
-        g->gems -= 100;
-        add_life(g);
-    }
+    g->events |= EV_GEM;   /* les diamants vont en banque à la fin du niveau (boutique) */
 }
 
 /* ---- Déplacement d'une boîte dans la carte ------------------------------------------ */
@@ -190,7 +210,7 @@ static coll_t move_box(game_t *g, float *x, float *y, int w, int h, float *vx, f
         {
             tile_t t = fs_tile(g, col, r);
             int land = fs_solid(g, col, r) ||
-                       (t == T_PLANK && prev_bottom <= top + 0.5f);
+                       (oneway(t) && prev_bottom <= top + 0.5f);
             if (land && prev_bottom <= top + *vy + 0.5f)
             {
                 *y = top - h;
@@ -198,7 +218,7 @@ static coll_t move_box(game_t *g, float *x, float *y, int w, int h, float *vx, f
                 c.ground = 1;
                 /* case de référence : celle sous le milieu si elle porte */
                 int mid = cell(*x + w / 2);
-                c.ground_c = (mid >= c0 && mid <= c1 && (fs_solid(g, mid, r) || fs_tile(g, mid, r) == T_PLANK)) ? mid : col;
+                c.ground_c = (mid >= c0 && mid <= c1 && (fs_solid(g, mid, r) || oneway(fs_tile(g, mid, r)))) ? mid : col;
                 c.ground_r = r;
                 break;
             }
@@ -266,12 +286,20 @@ static ent_t *new_ent(game_t *g, int type, float x, float y, int w, int h)
 /* Ennemis ordinaires (le boss est traité à part) */
 static int is_enemy(int type)
 {
-    return type == E_SLIME || type == E_HEDGEHOG || type == E_BIRD || type == E_BAT || type == E_BEETLE;
+    return type == E_SLIME || type == E_HEDGEHOG || type == E_BIRD || type == E_BAT || type == E_BEETLE ||
+           type == E_ROCKET || type == E_PLANT || type == E_GHOST || type == E_FROG || type == E_STORM ||
+           type == E_FISH || type == E_JELLY;
+}
+
+/* Dangers qu'on ne peut ni écraser ni brûler : ils blessent au contact */
+static int is_hazard(int type)
+{
+    return type == E_CRUSHER || type == E_FIREBAR || type == E_LAVABALL || type == E_BOLT;
 }
 
 static int is_item(int type)
 {
-    return type == E_BERRY || type == E_CHILI || type == E_HEART || type == E_ACORN;
+    return type == E_BERRY || type == E_CHILI || type == E_HEART || type == E_ACORN || type == E_SUPER;
 }
 
 static int overlap(float ax, float ay, int aw, int ah, float bx, float by, int bw, int bh)
@@ -327,7 +355,7 @@ static void bump_at(game_t *g, int col, int row)
         {
             if (is_enemy(e->type))
                 kill_enemy(g, e, e->x + e->w / 2 < col * FL_TILE + 8 ? -1 : 1);
-            else if (e->type == E_BERRY || e->type == E_HEART || e->type == E_ACORN)
+            else if (e->type == E_BERRY || e->type == E_HEART || e->type == E_ACORN || e->type == E_SUPER)
             {
                 e->vy = -3;
                 e->dir = e->x + e->w / 2 < col * FL_TILE + 8 ? -1 : 1;
@@ -346,10 +374,10 @@ static void bump_at(game_t *g, int col, int row)
 static void toggle_switch(game_t *g)
 {
     g->sw_red = !g->sw_red;
-    for (int r = 0; r < FL_MAP_H; r++)
+    for (int r = 0; r < g->h; r++)
         for (int c = 0; c < g->w; c++)
         {
-            uint8_t *t = &g->map[r][c];
+            uint8_t *t = &FL_AT(g, r, c);
             switch (*t)
             {
                 case T_RED_ON:   *t = T_RED_OFF; break;
@@ -437,6 +465,11 @@ static void hit_block(game_t *g, int col, int row)
             set_tile(g, col, row, T_USED);
             spawn_item(g, E_ACORN, col, row);
             break;
+        case T_QSTAR:
+            bump_at(g, col, row);
+            set_tile(g, col, row, T_USED);
+            spawn_item(g, E_SUPER, col, row);
+            break;
         case T_SWITCH:
             bump_at(g, col, row);
             toggle_switch(g);
@@ -511,7 +544,7 @@ static void player_die(game_t *g)
 static void player_hurt(game_t *g)
 {
     player_t *p = &g->p;
-    if (p->inv > 0 || p->giant > 0 || g->state != GS_PLAY)
+    if (p->inv > 0 || p->giant > 0 || p->star > 0 || g->state != GS_PLAY)
         return;
     if (p->form == FORM_SMALL)
     {
@@ -531,6 +564,16 @@ static int box_blocked(const game_t *g, float x, float y, int w, int h)
             if (fs_solid(g, c, r))
                 return 1;
     return 0;
+}
+
+/* Une case est-elle de l'eau ? (tout un niveau sous-marin, ou une case 'w') */
+static int water_at(const game_t *g, float x, float y)
+{
+    int c = cell(x), r = cell(y);
+    tile_t t = fs_tile(g, c, r);
+    if (t == T_WATER)
+        return 1;
+    return (g->flags & LF_WATER) && r >= 0 && t == T_EMPTY;
 }
 
 static int hazard_tile(tile_t t)
@@ -562,6 +605,10 @@ static void player_tiles(game_t *g)
                     award(g, SC_1000, c * FL_TILE, r * FL_TILE - 8);
                     new_part(g, P_SPARK, c * FL_TILE + 8, r * FL_TILE + 8, 0, 0, 14);
                     g->events |= EV_STAR;
+                    break;
+                case T_SPIKE_T:
+                    if (FL_SPIKE_OUT(g->steps, c) && p->y + p->h > top + 8)
+                        player_hurt(g);
                     break;
                 case T_CHECK:
                     set_tile(g, c, r, T_CHECK_ON);
@@ -643,7 +690,7 @@ static int giant_breakable(tile_t t)
     switch (t)
     {
         case T_BRICK: case T_QGEM: case T_QPOWER: case T_QLIFE: case T_QMULTI: case T_QGIANT:
-        case T_USED: case T_STONE: case T_COL_TOP: case T_COL: case T_RED_ON: case T_BLUE_ON:
+        case T_QSTAR: case T_CANNON: case T_USED: case T_STONE: case T_COL_TOP: case T_COL: case T_RED_ON: case T_BLUE_ON:
             return 1;
         default:
             return 0;
@@ -691,7 +738,7 @@ static int pound_land(game_t *g, const coll_t *c)
             through = 1;
         }
         else if (t == T_QGEM || t == T_QPOWER || t == T_QLIFE || t == T_QMULTI || t == T_QGIANT ||
-                 t == T_SWITCH || t == T_BRICK)
+                 t == T_QSTAR || t == T_SWITCH || t == T_BRICK)
             hit_block(g, col, c->ground_r);
     }
     if (!through)
@@ -752,6 +799,59 @@ static void try_warp(game_t *g, const coll_t *c)
         }
 }
 
+/* Nuage fragile : il se dissipe FCLOUD_HOLD pas après qu'on s'y est posé */
+static void fcloud_touch(game_t *g, int col, int row)
+{
+    tile_t t = fs_tile(g, col, row);
+    if (t != T_FCLOUD && t != T_CRUMBLE)
+        return;
+    int free_i = -1;
+    for (int i = 0; i < FL_NB_FCLOUD; i++)
+    {
+        if (g->fcloud[i].timer > 0 && g->fcloud[i].col == col && g->fcloud[i].row == row)
+            return;
+        if (g->fcloud[i].timer == 0 && free_i < 0)
+            free_i = i;
+    }
+    if (free_i < 0)
+        return;
+    g->fcloud[free_i].col = (int16_t)col;
+    g->fcloud[free_i].row = (int16_t)row;
+    g->fcloud[free_i].timer = 1;
+    g->fcloud[free_i].crumble = t == T_CRUMBLE;
+}
+
+static void fclouds_step(game_t *g)
+{
+    player_t *p = &g->p;
+    for (int i = 0; i < FL_NB_FCLOUD; i++)
+    {
+        int16_t *t = &g->fcloud[i].timer;
+        if (*t == 0)
+            continue;
+        int c = g->fcloud[i].col, r = g->fcloud[i].row;
+        int crumble = g->fcloud[i].crumble;
+        int hold = crumble ? CRUMBLE_HOLD : FCLOUD_HOLD, back = crumble ? CRUMBLE_BACK : FCLOUD_BACK;
+        if (++*t == hold)
+        {
+            set_tile(g, c, r, crumble ? T_CRUMBLE_OFF : T_FCLOUD_OFF);
+            if (crumble)
+                debris_at(g, c, r, 4);
+            else
+            {
+                new_part(g, P_DUST, c * FL_TILE + 2, r * FL_TILE + 2, -0.4f, -0.2f, 16);
+                new_part(g, P_DUST, c * FL_TILE + 12, r * FL_TILE + 2, 0.4f, -0.2f, 16);
+            }
+        }
+        else if (*t >= hold + back &&
+                 !overlap(p->x, p->y, p->w, p->h, (float)(c * FL_TILE), (float)(r * FL_TILE), FL_TILE, FL_TILE))
+        {
+            set_tile(g, c, r, crumble ? T_CRUMBLE : T_FCLOUD);
+            *t = 0;
+        }
+    }
+}
+
 static void player_step(game_t *g, const finput_t *in)
 {
     player_t *p = &g->p;
@@ -766,6 +866,7 @@ static void player_step(game_t *g, const finput_t *in)
     if (p->wall_lock > 0) p->wall_lock--;
     if (p->giant > 0 && --p->giant == 0)
         end_giant(g);
+    if (p->star > 0) p->star--;
 
     /* accroupi (grand seulement, au sol, pas en géant) */
     int want_crouch = in->down && p->on_ground && p->form != FORM_SMALL && !p->giant;
@@ -800,6 +901,18 @@ static void player_step(game_t *g, const finput_t *in)
     int ice = (g->flags & LF_ICE) && p->on_ground;
     float acc = p->on_ground ? ACC_GROUND * (ice ? ICE_ACC : 1) : ACC_AIR;
     float maxv = MOVE_MAX;
+    int was_swim = p->swim;
+    p->swim = (uint8_t)water_at(g, p->x + p->w / 2, p->y + p->h / 2);
+    if (p->swim)
+    {
+        maxv *= SWIM_MAX;
+        acc = ACC_AIR;
+        if (p->pound)
+            p->pound = 0;   /* pas d'attaque piquée dans l'eau */
+    }
+    if (p->swim != was_swim && (g->steps & 1) == 0)
+        for (int k = 0; k < 3; k++)
+            new_part(g, P_SPARK, p->x + k * 5, p->y + p->h / 2, (k - 1) * 0.5f, -0.6f, 14);
     float amount = fabsf(in->move) > 0.7f ? 1.0f : fabsf(in->move) / 0.7f;
     if (p->pound)
         p->vx = 0;
@@ -856,7 +969,17 @@ static void player_step(game_t *g, const finput_t *in)
             new_part(g, P_DUST, dir > 0 ? p->x + p->w : p->x - 2, p->y + p->h - 6, -dir * 0.3f, 0, 14);
     }
 
-    if (p->jump_buf > 0 && p->wall && p->coyote == 0)
+    if (p->swim && p->jump_buf > 0 && !p->on_ground)
+    {
+        /* brasse : à tout moment dans l'eau ; près de la surface, il bondit dehors */
+        int surface = !water_at(g, p->x + p->w / 2, p->y - 6);
+        p->vy = surface ? -SWIM_OUT_V : -SWIM_V;
+        p->jump_buf = 0;
+        p->jump_held = 0;
+        g->events |= EV_SWIM;
+        new_part(g, P_SPARK, p->x + p->w / 2, p->y, 0, -0.8f, 20);
+    }
+    else if (p->jump_buf > 0 && p->wall && p->coyote == 0 && !p->swim)
     {
         /* saut mural : repart de l'autre côté */
         p->vy = -JUMP_V;
@@ -894,11 +1017,41 @@ static void player_step(game_t *g, const finput_t *in)
     else
     {
         float grav = ((p->jump_held || p->spring) && p->vy < 0) ? GRAV_HOLD : GRAV;
-        p->vy += grav;
+        if (p->swim)
+        {
+            p->vy += SWIM_GRAV;
+            if (p->vy < -SWIM_OUT_V)
+                p->vy = -SWIM_OUT_V;
+            if (p->vy > SWIM_FALL)
+                p->vy = SWIM_FALL;
+            p->vx *= 0.97f;   /* l'eau freine */
+            if ((g->steps % 40) == 0)
+                new_part(g, P_SPARK, p->x + p->w / 2 + p->dir * 6, p->y + 2, 0, -0.5f, 30);   /* bulles */
+        }
+        else
+            p->vy += grav;
         if (p->vy > MAX_FALL)
             p->vy = MAX_FALL;
         if (p->wall && p->vy > WALL_SLIDE)
             p->vy = WALL_SLIDE;
+
+        /* ventilateur : le vent pousse vers le haut dans sa colonne */
+        int fc = cell(p->x + p->w / 2), rb = cell(p->y + p->h - 1);
+        for (int r = rb; r <= rb + FAN_RANGE && r < g->h; r++)
+        {
+            if (fs_tile(g, fc, r) == T_FAN)
+            {
+                p->vy -= FAN_ACC;
+                if (p->vy < -FAN_VMAX)
+                    p->vy = -FAN_VMAX;
+                p->spring = 0;
+                if ((g->steps & 7) == 0)
+                    new_part(g, P_DUST, fc * FL_TILE + 4 + (g->steps & 8), p->y + p->h, 0, 1.0f, 10);
+                break;
+            }
+            if (r > rb && fs_solid(g, fc, r))
+                break;
+        }
     }
 
     /* feu */
@@ -973,6 +1126,33 @@ static void player_step(game_t *g, const finput_t *in)
             g->spring_anim = 10;
             g->events |= EV_SPRING;
         }
+        else if (c.ground && fs_tile(g, c.ground_c, c.ground_r) == T_TRAMP)
+        {
+            /* trampoline : toujours le même rebond, qu'on tienne A ou non */
+            p->vy = -TRAMP_V;
+            p->spring = 1;   /* lâcher A ne raccourcit pas le rebond */
+            p->jump_held = 0;
+            p->jump_buf = 0;
+            p->on_ground = 0;
+            p->pound = 0;
+            g->tramp_col = (int16_t)c.ground_c;
+            g->tramp_row = (int16_t)c.ground_r;
+            g->tramp_anim = 10;
+            g->events |= EV_TRAMP;
+        }
+        else if (c.ground)
+        {
+            /* nuages fragiles et plateformes qui s'effondrent sous ses pieds */
+            for (int col = cell(p->x); col <= cell(p->x + p->w - 1); col++)
+                fcloud_touch(g, col, c.ground_r);
+            /* tapis roulant */
+            tile_t gt = fs_tile(g, c.ground_c, c.ground_r);
+            if (gt == T_CONV_R || gt == T_CONV_L)
+            {
+                float cvx = gt == T_CONV_R ? CONV_V : -CONV_V, cvy = 0;
+                move_box(g, &p->x, &p->y, p->w, p->h, &cvx, &cvy, 0);
+            }
+        }
         else if (c.ground && p->riding < 0 && fs_solid(g, c.ground_c, c.ground_r))
         {
             /* dernier sol sûr, pour le mode facile : bien posé, loin du vide */
@@ -998,7 +1178,7 @@ static void player_step(game_t *g, const finput_t *in)
     player_tiles(g);
 
     /* chute dans le vide */
-    if (p->y > FL_MAP_H * FL_TILE + 8 && g->state == GS_PLAY)
+    if (p->y > g->h * FL_TILE + 8 && g->state == GS_PLAY)
     {
         if (g->easy)
         {
@@ -1035,7 +1215,7 @@ static void walker_step(game_t *g, ent_t *e, float speed, int turn_at_edges)
     {
         int front = e->dir > 0 ? cell(e->x + e->w + 1) : cell(e->x - 1);
         int below = cell(e->y + e->h + 1);
-        if (!fs_solid(g, front, below) && fs_tile(g, front, below) != T_PLANK)
+        if (!fs_solid(g, front, below) && !oneway(fs_tile(g, front, below)))
             e->dir = (int8_t)-e->dir;
     }
 }
@@ -1061,8 +1241,18 @@ static void enemy_step(game_t *g, ent_t *e)
     switch (e->type)
     {
         case E_SLIME:
-            walker_step(g, e, 0.5f * s, 0);
+        {
+            /* la gelée fait des bonds vers Filou quand il est proche */
+            float dx = (g->p.x + g->p.w / 2) - (e->x + e->w / 2);
+            if (e->on_ground && fabsf(dx) < 110 && ++e->timer > (g->easy ? 150 : 95))
+            {
+                e->dir = dx > 0 ? 1 : -1;
+                e->vy = g->easy ? -3.6f : -4.4f;
+                e->timer = 0;
+            }
+            walker_step(g, e, (e->on_ground ? 0.5f : 1.1f) * s, 0);
             break;
+        }
         case E_HEDGEHOG:
             walker_step(g, e, 0.55f * s, 1);
             break;
@@ -1100,6 +1290,124 @@ static void enemy_step(game_t *g, ent_t *e)
                 }
             }
             break;
+        case E_ROCKET:
+            e->x += e->dir * ROCKET_V * s;
+            if ((++e->timer & 7) == 0)   /* fumée derrière */
+                new_part(g, P_DUST, e->dir > 0 ? e->x - 4 : e->x + e->w, e->y + 3, -e->dir * 0.3f, 0, 12);
+            if (e->timer > 480)
+                e->type = E_NONE;
+            break;
+        case E_PLANT:
+        {
+            /* cachée, monte, reste dehors, redescend ; ne sort pas si Filou est tout près */
+            const int hide = g->easy ? 160 : 100, out = g->easy ? 60 : 90, mv = 24;
+            player_t *p = &g->p;
+            float dx = (p->x + p->w / 2) - (e->x + e->w / 2);
+            if (!(e->timer == hide - 1 && fabsf(dx) < 30))
+                e->timer = (int16_t)((e->timer + 1) % (hide + mv + out + mv));
+            int t = e->timer, rise;
+            if (t < hide)                rise = 0;
+            else if (t < hide + mv)      rise = t - hide;
+            else if (t < hide + mv + out) rise = mv;
+            else                         rise = mv - (t - hide - mv - out);
+            e->h = (int16_t)(rise > 0 ? rise : 1);
+            e->y = e->oy - e->h;
+            break;
+        }
+        case E_FISH:
+        {
+            /* de long en large en ondulant, demi-tour contre un mur */
+            float vx = e->dir * (g->easy ? 0.6f : 0.9f) * s, vy = 0.35f * sinf(e->timer * 0.06f);
+            e->timer++;
+            coll_t c = move_box(g, &e->x, &e->y, e->w, e->h, &vx, &vy, 0);
+            if (c.wall || !water_at(g, e->x + e->w / 2 + e->dir * 12, e->y + e->h / 2))
+                e->dir = (int8_t)-e->dir;
+            break;
+        }
+        case E_JELLY:
+            /* monte d'un coup puis redescend lentement */
+            e->timer++;
+            e->y = e->oy + 28.0f * sinf(e->timer * (g->easy ? 0.025f : 0.035f));
+            break;
+        case E_FROG:
+        {
+            /* assise un moment, puis bond vers Filou */
+            player_t *p = &g->p;
+            if (e->on_ground)
+            {
+                e->vx = 0;
+                if (++e->timer > (g->easy ? 100 : 70))
+                {
+                    e->dir = (p->x + p->w / 2 < e->x + e->w / 2) ? -1 : 1;
+                    e->vy = -5.2f;
+                    e->vx = e->dir * 1.5f * s;
+                    e->timer = 0;
+                }
+            }
+            e->vy += GRAV * 0.8f;
+            if (e->vy > MAX_FALL)
+                e->vy = MAX_FALL;
+            float vx = e->vx;
+            coll_t c = move_box(g, &e->x, &e->y, e->w, e->h, &e->vx, &e->vy, 0);
+            e->on_ground = c.ground;
+            if (c.wall)
+            {
+                e->dir = (int8_t)-e->dir;
+                e->vx = -vx;
+            }
+            break;
+        }
+        case E_GHOST:
+        {
+            /* timide : avance seulement quand Filou lui tourne le dos, à travers les murs */
+            player_t *p = &g->p;
+            float dx = (p->x + p->w / 2) - (e->x + e->w / 2);
+            float dy = (p->y + p->h / 2) - (e->y + e->h / 2);
+            int faced = (p->dir > 0) == (dx < 0);
+            e->state = faced ? ES_WAIT : ES_ALIVE;
+            if (!faced)
+            {
+                float d = sqrtf(dx * dx + dy * dy);
+                float v = (g->easy ? 0.4f : 0.6f) / (d > 1 ? d : 1);
+                e->x += dx * v;
+                e->y += dy * v;
+                e->dir = dx > 0 ? 1 : -1;
+            }
+            e->timer++;
+            break;
+        }
+        case E_STORM:
+        {
+            /* suit Filou en l'air ; se charge au-dessus de lui puis lâche un éclair */
+            player_t *p = &g->p;
+            float dx = (p->x + p->w / 2) - (e->x + e->w / 2);
+            if (e->state == ES_WAIT)
+            {
+                if (++e->timer >= 30)
+                {
+                    ent_t *b = new_ent(g, E_BOLT, e->x + e->w / 2 - 3, e->y + e->h, 6, 14);
+                    if (b)
+                    {
+                        b->awake = 1;
+                        b->vy = 5.0f;
+                    }
+                    e->state = ES_ALIVE;
+                    e->timer = 0;
+                }
+                break;
+            }
+            float v = dx * 0.02f;
+            float vmax = 0.9f * s;
+            e->x += v > vmax ? vmax : v < -vmax ? -vmax : v;
+            e->y = e->oy + 3.0f * sinf(g->steps * 0.05f);
+            e->dir = dx > 0 ? 1 : -1;
+            if (++e->timer >= (g->easy ? 200 : 140) && fabsf(dx) < 30)
+            {
+                e->state = ES_WAIT;
+                e->timer = 0;
+            }
+            break;
+        }
         case E_BIRD:
             e->x += e->dir * 0.8f * s;
             e->timer++;
@@ -1146,15 +1454,122 @@ static void enemy_step(game_t *g, ent_t *e)
     }
 }
 
+/* ---- Dangers (écraseur, chaîne de feu, boule de lave, éclair) ------------------------------ */
+
+static void hazard_step(game_t *g, ent_t *e)
+{
+    player_t *p = &g->p;
+    switch (e->type)
+    {
+        case E_CRUSHER:
+            if (e->state == ES_WAIT || e->state == ES_ALIVE)
+            {
+                if (e->state == ES_ALIVE)
+                {
+                    e->y -= 1.0f;   /* remonte lentement */
+                    if (e->y <= e->oy)
+                    {
+                        e->y = e->oy;
+                        e->state = ES_WAIT;
+                        e->timer = 30;
+                    }
+                }
+                else if (e->timer > 0)
+                    e->timer--;
+                else
+                {
+                    float pc = p->x + p->w / 2;
+                    if (pc > e->x - 10 && pc < e->x + e->w + 10 && p->y > e->y)
+                    {
+                        e->state = ES_SWOOP;
+                        e->vy = 0;
+                    }
+                }
+            }
+            else if (e->state == ES_SWOOP)
+            {
+                e->vy += 0.6f;
+                if (e->vy > 7.0f)
+                    e->vy = 7.0f;
+                float vx = 0;
+                coll_t c = move_box(g, &e->x, &e->y, e->w, e->h, &vx, &e->vy, 0);
+                if (c.ground)
+                {
+                    e->state = ES_SHELL;   /* posé, le temps de souffler */
+                    e->timer = 50;
+                    new_part(g, P_DUST, e->x - 2, e->y + e->h - 4, -0.8f, -0.3f, 16);
+                    new_part(g, P_DUST, e->x + e->w - 4, e->y + e->h - 4, 0.8f, -0.3f, 16);
+                    g->events |= EV_POUND;
+                }
+            }
+            else if (e->state == ES_SHELL && --e->timer <= 0)
+                e->state = ES_ALIVE;
+            break;
+        case E_FIREBAR:
+            e->vx += e->dir * (g->easy ? 0.028f : 0.04f);   /* angle */
+            break;
+        case E_LAVABALL:
+            if (e->state == ES_WAIT)
+            {
+                if (--e->timer <= 0)
+                {
+                    e->state = ES_ALIVE;
+                    e->vy = -7.2f;
+                }
+            }
+            else
+            {
+                e->vy += 0.22f;
+                e->y += e->vy;
+                if (e->vy > 0 && e->y >= e->oy)
+                {
+                    e->y = e->oy;
+                    e->state = ES_WAIT;
+                    e->timer = g->easy ? 160 : 110;
+                }
+            }
+            break;
+        case E_BOLT:
+            e->y += e->vy;
+            if (fs_solid(g, cell(e->x + e->w / 2), cell(e->y + e->h)))
+            {
+                new_part(g, P_SPARK, e->x + 3, e->y + e->h, 0, 0, 12);
+                e->type = E_NONE;
+            }
+            break;
+        default:
+            break;
+    }
+}
+
+/* Le danger touche-t-il Filou ? (la chaîne de feu : ses 4 flammes) */
+static int hazard_hits(const game_t *g, const ent_t *e)
+{
+    const player_t *p = &g->p;
+    if (e->type == E_FIREBAR)
+    {
+        for (int k = 1; k <= 4; k++)
+        {
+            float fx = e->x + cosf(e->vx) * (k * 8 - 2), fy = e->y + sinf(e->vx) * (k * 8 - 2);
+            if (overlap(p->x + 1, p->y + 1, p->w - 2, p->h - 2, fx - 3, fy - 3, 6, 6))
+                return 1;
+        }
+        return 0;
+    }
+    if (e->type == E_LAVABALL && e->state == ES_WAIT)
+        return 0;
+    return overlap(p->x + 1, p->y + 1, p->w - 2, p->h - 1, e->x + 1, e->y + 1, e->w - 2, e->h - 2);
+}
+
 /* ---- Boss ---------------------------------------------------------------------------- */
 
 static void open_gates(game_t *g)
 {
-    for (int r = 0; r < FL_MAP_H; r++)
+    for (int r = 0; r < g->h; r++)
         for (int c = 0; c < g->w; c++)
-            if (g->map[r][c] == T_GATE)
+            if (FL_AT(g, r, c) == T_GATE)
             {
-                g->map[r][c] = T_EMPTY;
+                FL_AT(g, r, c) = T_EMPTY;
                 if ((r & 3) == 0)
                     debris_at(g, c, r, 2);
             }
@@ -1222,8 +1637,10 @@ static void item_step(game_t *g, ent_t *e)
             e->state = ES_ALIVE;
         return;
     }
-    float speed = e->type == E_CHILI ? 0 : 1.0f;
+    float speed = e->type == E_CHILI ? 0 : e->type == E_SUPER ? 1.4f : 1.0f;
     walker_step(g, e, speed, 0);
+    if (e->type == E_SUPER && e->on_ground)
+        e->vy = -5.0f;   /* l'étoile rebondit */
 }
 
 static void fireball_step(game_t *g, ent_t *e)
@@ -1259,6 +1676,7 @@ static void fireball_step(game_t *g, ent_t *e)
             return;
         }
         if (is_enemy(o->type) && o->awake && o->state != ES_FALLING && o->state != ES_SQUASHED &&
+            !(o->type == E_PLANT && o->h < 4) && o->type != E_GHOST &&
             overlap(e->x, e->y, e->w, e->h, o->x, o->y, o->w, o->h))
         {
             kill_enemy(g, o, e->dir);
@@ -1303,6 +1721,14 @@ static void player_vs_ents(game_t *g, const finput_t *in, float prev_bottom)
         ent_t *e = &g->e[i];
         if (e->type == E_NONE || !e->awake || e->state == ES_FALLING || e->state == ES_EMERGE)
             continue;
+        if (e->type == E_PLANT && e->h < 4)
+            continue;   /* dans son tuyau */
+        if (is_hazard(e->type))
+        {
+            if (hazard_hits(g, e))
+                player_hurt(g);   /* sans effet en géant ou avec l'étoile */
+            continue;
+        }
         if (!overlap(p->x + 1, p->y + 1, p->w - 2, p->h - 1, e->x, e->y, e->w, e->h))
             continue;
 
@@ -1331,10 +1757,16 @@ static void player_vs_ents(game_t *g, const finput_t *in, float prev_bottom)
                 set_giant(g);
                 award(g, SC_1000, e->x, e->y - 8);
                 continue;
+            case E_SUPER:
+                e->type = E_NONE;
+                p->star = FL_STAR_STEPS;
+                award(g, SC_1000, e->x, e->y - 8);
+                g->events |= EV_SUPER;
+                continue;
             case E_BOSS:
             {
                 int above = p->vy > 0 && prev_bottom <= e->y + 10;
-                if (above || p->giant)
+                if (above || p->giant || p->star)
                 {
                     if (e->state == ES_ALIVE)
                         boss_hit(g, e);
@@ -1358,14 +1790,15 @@ static void player_vs_ents(game_t *g, const finput_t *in, float prev_bottom)
         }
         if (!is_enemy(e->type) || e->state == ES_SQUASHED)
             continue;
-        if (p->giant)
+        if (p->giant || p->star)
         {
-            kill_enemy(g, e, p->dir);   /* un géant renverse tout ce qu'il touche */
+            kill_enemy(g, e, p->dir);   /* géant ou étoile : renverse tout ce qu'il touche */
             continue;
         }
 
         int from_above = p->vy > 0 && prev_bottom <= e->y + 6;
-        int stompable = e->type != E_HEDGEHOG || g->easy;
+        int stompable = (e->type != E_HEDGEHOG || g->easy) && e->type != E_PLANT && e->type != E_GHOST &&
+                        e->type != E_JELLY;
         if (from_above && stompable)
         {
             int sc = p->stomp_chain < 7 ? SC_200 + p->stomp_chain : SC_1UP;
@@ -1430,10 +1863,84 @@ static void camera_step(game_t *g, int snap)
     float maxc = (float)(g->w * FL_TILE - FL_VIEW_W);
     if (target < 0) target = 0;
     if (target > maxc) target = maxc;
+    /* verticale : seulement dans les niveaux plus hauts que l'écran ; Filou un peu sous le milieu */
+    float ty = p->y + p->h / 2 - FL_VIEW_H * 0.55f;
+    float maxy = (float)(g->h * FL_TILE - FL_VIEW_H);
+    if (ty > maxy) ty = maxy;
+    if (ty < 0) ty = 0;
     if (snap)
+    {
         g->cam_x = target;
+        g->cam_y = ty;
+    }
     else
+    {
         g->cam_x += (target - g->cam_x) * 0.18f;
+        g->cam_y += (ty - g->cam_y) * 0.15f;
+    }
+}
+
+/* Blocs clignotants : le violet et le bleu se relaient (FL_BLINK_*).
+ * Un bloc qui devrait devenir plein là où se trouve Filou attend qu'il parte. */
+static void blink_step(game_t *g)
+{
+    uint32_t ph = FL_BLINK_PH(g->steps);
+    if (!g->has_blink || (ph != 0 && ph != 20 && ph != 150 && ph != 170 && !g->blink_pending))
+        return;
+    player_t *p = &g->p;
+    g->blink_pending = 0;
+    for (int r = 0; r < g->h; r++)
+        for (int c = 0; c < g->w; c++)
+        {
+            uint8_t *t = &FL_AT(g, r, c);
+            int a = *t == T_BLINK_A || *t == T_BLINK_A_OFF;
+            int b = *t == T_BLINK_B || *t == T_BLINK_B_OFF;
+            if (!a && !b)
+                continue;
+            int want = a ? FL_BLINK_A_ON(ph) : FL_BLINK_B_ON(ph);
+            int on = *t == T_BLINK_A || *t == T_BLINK_B;
+            if (want && !on)
+            {
+                if (overlap(p->x, p->y, p->w, p->h, (float)(c * FL_TILE), (float)(r * FL_TILE), FL_TILE, FL_TILE))
+                {
+                    g->blink_pending = 1;
+                    continue;
+                }
+                *t = a ? T_BLINK_A : T_BLINK_B;
+            }
+            else if (!want && on)
+                *t = a ? T_BLINK_A_OFF : T_BLINK_B_OFF;
+        }
+}
+
+/* Canons à l'écran : tirent une roquette vers Filou à intervalle régulier */
+static void cannons_step(game_t *g)
+{
+    player_t *p = &g->p;
+    int every = g->easy ? CANNON_EVERY * 3 / 2 : CANNON_EVERY;
+    for (int i = 0; i < g->nb_cannon; i++)
+    {
+        int col = g->cannon[i].col, row = g->cannon[i].row;
+        float cx = (float)(col * FL_TILE);
+        if (cx + FL_TILE < g->cam_x || cx > g->cam_x + FL_VIEW_W ||
+            row * FL_TILE + FL_TILE < g->cam_y || row * FL_TILE > g->cam_y + FL_VIEW_H)
+            continue;
+        if ((g->steps + (uint32_t)col * 53) % (uint32_t)every != 0 || fs_tile(g, col, row) != T_CANNON)
+            continue;
+        float dx = (p->x + p->w / 2) - (cx + 8);
+        if (fabsf(dx) < 24)
+            continue;   /* trop près : il saute dessus */
+        int dir = dx > 0 ? 1 : -1;
+        if (fs_solid(g, col + dir, row))
+            continue;
+        ent_t *e = new_ent(g, E_ROCKET, dir > 0 ? cx + FL_TILE : cx - 14, (float)(row * FL_TILE + 3), 14, 10);
+        if (!e)
+            continue;
+        e->dir = (int8_t)dir;
+        e->awake = 1;
+        new_part(g, P_DUST, dir > 0 ? cx + 14 : cx - 2, (float)(row * FL_TILE + 4), dir * 0.6f, -0.2f, 16);
+        g->events |= EV_CANNON;
+    }
 }
 
 /* ---- Partie --------------------------------------------------------------------------- */
@@ -1469,18 +1976,23 @@ void fs_load_level(game_t *g, int level, int keep_checkpoint)
     g->nb_star = 0;
     g->boss = -1;
     g->boss_fire = 0;
+    g->nb_cannon = 0;
+    g->tramp_anim = 0;
+    memset(g->fcloud, 0, sizeof g->fcloud);
+    g->has_blink = 0;
+    g->blink_pending = 0;
     if (!had_check)
         g->stars_got = 0;   /* repartir d'une lanterne garde les étoiles prises */
 
     /* la carte reçoit d'abord les caractères, convertis en cases sur place */
-    int w = fl_build_level(level, (char (*)[FL_MAP_W_MAX])g->map);
+    int w = fl_build_level(level, (char *)g->map, &g->h);
     g->w = w;
     float sx = 3 * FL_TILE, sy = 13 * FL_TILE;
 
-    for (int r = 0; r < FL_MAP_H; r++)
+    for (int r = 0; r < g->h; r++)
         for (int c = 0; c < w; c++)
         {
-            char ch = (char)g->map[r][c];
+            char ch = (char)FL_AT(g, r, c);
             float x = (float)(c * FL_TILE), y = (float)(r * FL_TILE);
             tile_t t = T_EMPTY;
             ent_t *e;
@@ -1507,14 +2019,70 @@ void fs_load_level(game_t *g, int level, int keep_checkpoint)
                 case ',': t = T_DECO_TUFT; break;
                 case '>': t = T_DECO_SIGN; break;
                 case '@': sx = x + 3; sy = y; break;
-                case 's': new_ent(g, E_SLIME, x + 1, y + 4, 14, 12); break;
-                case 'h': new_ent(g, E_HEDGEHOG, x + 1, y + 4, 14, 12); break;
-                case 'k': new_ent(g, E_BEETLE, x + 1, y + 4, 14, 12); break;
-                case 'p': new_ent(g, E_BIRD, x + 1, y + 3, 14, 10); break;
-                case 'a': e = new_ent(g, E_BAT, x + 2, y, 12, 10); if (e) e->state = ES_WAIT; break;
+                case 's': new_ent(g, E_SLIME, x - 1, y + 2, 18, 14); break;
+                case 'h': new_ent(g, E_HEDGEHOG, x - 1, y + 2, 18, 14); break;
+                case 'k': new_ent(g, E_BEETLE, x - 1, y + 2, 18, 14); break;
+                case 'p': new_ent(g, E_BIRD, x - 1, y + 2, 18, 12); break;
+                case 'a': e = new_ent(g, E_BAT, x, y, 16, 12); if (e) e->state = ES_WAIT; break;
                 case 'm': e = new_ent(g, E_PLAT_H, x, y, 48, 8); if (e) e->awake = 1; break;
                 case 'n': e = new_ent(g, E_PLAT_V, x, y, 48, 8); if (e) e->awake = 1; break;
                 case 'M': t = T_QGIANT; break;
+                case 'U': t = T_QSTAR; break;
+                case '[': t = T_PIPE_TL; break;
+                case ']': case ')': t = T_PIPE_TR; break;
+                case '{': t = T_PIPE_L; break;
+                case '}': t = T_PIPE_R; break;
+                case '(':
+                    t = T_PIPE_TL;
+                    e = new_ent(g, E_PLANT, x + 10, y - 1, 12, 1);
+                    if (e)
+                    {
+                        e->oy = (float)y;
+                        e->timer = (int16_t)((c * 37) % 90);
+                    }
+                    break;
+                case 'V':
+                    t = T_CANNON;
+                    if (g->nb_cannon < FL_NB_CANNON)
+                    {
+                        g->cannon[g->nb_cannon].col = (int16_t)c;
+                        g->cannon[g->nb_cannon].row = (int16_t)r;
+                        g->nb_cannon++;
+                    }
+                    break;
+                case 'j': t = T_TRAMP; break;
+                case 'L': t = T_CRUMBLE; break;
+                case 'F': t = T_FAN; break;
+                case 'Y': t = T_CONV_R; break;
+                case 'y': t = T_CONV_L; break;
+                case 'N': t = T_SPIKE_T; break;
+                case 'E': t = T_BLINK_A; g->has_blink = 1; break;
+                case 'e': t = T_BLINK_B_OFF; g->has_blink = 1; g->blink_pending = 1; break;
+                case 'H':
+                    e = new_ent(g, E_CRUSHER, x - 4, y, 24, 24);
+                    if (e) e->state = ES_WAIT;
+                    break;
+                case 'R':
+                    t = T_USED;   /* le pivot est un bloc plein */
+                    e = new_ent(g, E_FIREBAR, x + 8, y + 8, 1, 1);
+                    if (e) e->dir = (c & 1) ? -1 : 1;
+                    break;
+                case 'O':
+                    e = new_ent(g, E_LAVABALL, x + 2, y + 72, 12, 12);   /* sous le bas de l'écran */
+                    if (e)
+                    {
+                        e->state = ES_WAIT;
+                        e->timer = (int16_t)(20 + (c * 29) % 100);
+                    }
+                    break;
+                case 'g': new_ent(g, E_GHOST, x + 1, y + 1, 14, 14); break;
+                case 'r': new_ent(g, E_FROG, x + 1, y + 4, 14, 12); break;
+                case 'z': new_ent(g, E_STORM, x - 4, y, 22, 14); break;
+                case 'w': t = T_WATER; break;
+                case 'u': e = new_ent(g, E_FISH, x - 2, y + 2, 18, 12); if (e) e->dir = -1; break;
+                case 'G': new_ent(g, E_JELLY, x + 1, y, 14, 18); break;
+                case 'c': t = T_CLOUD; break;
+                case 'f': t = T_FCLOUD; break;
                 case 'P': t = T_SWITCH; break;
                 case 'Q': t = T_RED_ON; break;
                 case 'q': t = T_RED_OFF; break;
@@ -1555,7 +2123,7 @@ void fs_load_level(game_t *g, int level, int keep_checkpoint)
                     }
                     break;
             }
-            g->map[r][c] = (uint8_t)t;
+            FL_AT(g, r, c) = (uint8_t)t;
         }
 
     /* étoiles numérotées de gauche à droite */
@@ -1642,6 +2210,9 @@ void fs_step(game_t *g, const finput_t *in)
             g->bumps[i].timer--;
     if (g->spring_anim > 0)
         g->spring_anim--;
+    if (g->tramp_anim > 0)
+        g->tramp_anim--;
+    fclouds_step(g);
 
     /* plateformes d'abord : elles emportent Filou */
     for (int i = 0; i < g->nb_ent; i++)
@@ -1657,6 +2228,8 @@ void fs_step(game_t *g, const finput_t *in)
             new_part(g, P_DUST, p->x + p->w / 2 - 2, p->y + p->h - 4, -p->vx * 0.2f, 0, 16);
         if (g->state == GS_PLAY)
             player_vs_ents(g, in, prev_bottom);
+        cannons_step(g);
+        blink_step(g);
 
         /* chrono */
         if (g->time_left > 0 && ++g->time_sub >= FL_HZ)
@@ -1738,7 +2311,8 @@ void fs_step(game_t *g, const finput_t *in)
             continue;
         if (!e->awake)
         {
-            if (e->x < right && e->x + e->w > left)
+            if (e->x < right && e->x + e->w > left &&
+                e->y < g->cam_y + FL_VIEW_H + 48 && e->y + e->h > g->cam_y - 96)
                 e->awake = 1;
             else
                 continue;
@@ -1754,6 +2328,8 @@ void fs_step(game_t *g, const finput_t *in)
         }
         else if (is_enemy(e->type))
             enemy_step(g, e);
+        else if (is_hazard(e->type))
+            hazard_step(g, e);
         else if (e->type == E_FIREBALL)
             fireball_step(g, e);
         else if (is_item(e->type))
@@ -1761,8 +2337,9 @@ void fs_step(game_t *g, const finput_t *in)
         if (e->type == E_NONE)
             continue;
         /* disparaît en tombant ou loin derrière la caméra */
-        if (e->y > FL_MAP_H * FL_TILE + 32 || (e->x < g->cam_x - 200 && e->type != E_BOSS) ||
-            (e->type == E_FIREBALL && (e->x > g->cam_x + FL_VIEW_W + 8 || e->x < g->cam_x - 16)))
+        if (e->y > g->h * FL_TILE + 32 || e->y > g->cam_y + FL_VIEW_H + 240 || (e->x < g->cam_x - 200 && e->type != E_BOSS) ||
+            (e->type == E_FIREBALL && (e->x > g->cam_x + FL_VIEW_W + 8 || e->x < g->cam_x - 16)) ||
+            (e->type == E_ROCKET && e->x > g->cam_x + FL_VIEW_W + 120))
             e->type = E_NONE;
     }
     while (g->nb_ent > 0 && g->e[g->nb_ent - 1].type == E_NONE)

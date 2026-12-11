@@ -69,6 +69,27 @@ static const theme_cols_t theme_cols[TH_NB] = {
         {'1', 255, 255, 255}, {'2', 240, 246, 255}, {'3', 200, 220, 245}, {'4', 236, 242, 255}, {'5', 214, 226, 250}, {'6', 180, 198, 236}, {'7', 255, 230, 150}, {'8', 240, 190, 90}, {'9', 170, 110, 50}, {'0', 110, 130, 180}, {'h', 255, 255, 255}, {'s', 210, 220, 240}, {'S', 150, 166, 206}, {'a', 250, 220, 160}, {'A', 200, 150, 90}, {0, 0, 0, 0}}},
     [TH_VOLCANO] = {{
         {'1', 120, 80, 80}, {'2', 80, 50, 56}, {'3', 50, 30, 40}, {'4', 90, 60, 60}, {'5', 64, 40, 44}, {'6', 40, 24, 30}, {'7', 180, 90, 60}, {'8', 130, 56, 40}, {'9', 60, 20, 20}, {'0', 20, 8, 10}, {'h', 170, 150, 150}, {'s', 110, 92, 96}, {'S', 64, 50, 56}, {'a', 160, 110, 80}, {'A', 100, 60, 40}, {0, 0, 0, 0}}},
+    [TH_FACTORY] = {{
+        {'1', 200, 206, 214}, {'2', 150, 158, 170}, {'3', 96, 104, 120},
+        {'4', 120, 96, 84}, {'5', 88, 68, 62}, {'6', 58, 44, 44},
+        {'7', 200, 96, 70}, {'8', 150, 60, 46}, {'9', 80, 30, 28},
+        {'0', 30, 24, 28},
+        {'h', 220, 220, 226}, {'s', 150, 150, 164}, {'S', 90, 90, 106},
+        {'a', 210, 170, 100}, {'A', 130, 90, 50}, {0, 0, 0, 0}}},
+    [TH_CANDY] = {{
+        {'1', 255, 210, 236}, {'2', 255, 150, 200}, {'3', 220, 100, 160},
+        {'4', 170, 110, 80}, {'5', 130, 80, 58}, {'6', 90, 54, 40},
+        {'7', 140, 220, 255}, {'8', 80, 170, 230}, {'9', 40, 90, 160},
+        {'0', 70, 30, 60},
+        {'h', 255, 240, 250}, {'s', 230, 190, 220}, {'S', 180, 130, 180},
+        {'a', 255, 220, 150}, {'A', 210, 150, 90}, {0, 0, 0, 0}}},
+    [TH_WATER] = {{
+        {'1', 255, 150, 170}, {'2', 236, 96, 130}, {'3', 170, 56, 96},
+        {'4', 240, 220, 160}, {'5', 206, 180, 120}, {'6', 150, 124, 84},
+        {'7', 150, 110, 80}, {'8', 110, 76, 56}, {'9', 60, 40, 34},
+        {'0', 16, 30, 50},
+        {'h', 190, 220, 230}, {'s', 110, 150, 170}, {'S', 60, 90, 116},
+        {'a', 190, 150, 100}, {'A', 120, 86, 56}, {0, 0, 0, 0}}},
 };
 
 static void set_col(const col_t *c)
@@ -76,17 +97,70 @@ static void set_col(const col_t *c)
     fa_lut[(uint8_t)c->c & 127] = RGB565(c->r, c->g, c->b);
 }
 
-void fa_set_player_colors(int form)
+void fa_set_player_colors(int form, int skin)
 {
-    static const col_t normal[] = {
-        {'o', 242, 130, 40}, {'O', 182, 78, 26}, {'y', 255, 190, 96},
-        {'b', 70, 150, 255}, {'B', 34, 80, 180}};
-    static const col_t fire[] = {
-        {'o', 255, 196, 70}, {'O', 214, 120, 30}, {'y', 255, 236, 150},
-        {'b', 236, 40, 40}, {'B', 140, 16, 30}};
-    const col_t *t = form == FORM_FIRE ? fire : normal;
-    for (int i = 0; i < 5; i++)
-        set_col(&t[i]);
+    /* fourrure o O y, pattes f F, crinière ou piques i I */
+    static const col_t fur[SKIN_NB + 2][8] = {
+        [SKIN_FOX]  = {{'o', 242, 130, 40}, {'O', 182, 78, 26}, {'y', 255, 190, 96},
+                       {'f', 60, 36, 30}, {'F', 110, 66, 44}, {'i', 182, 78, 26}, {'I', 120, 50, 20}},
+        [SKIN_LION] = {{'o', 240, 186, 84}, {'O', 186, 128, 48}, {'y', 255, 226, 150},
+                       {'f', 186, 128, 48}, {'F', 232, 176, 80}, {'i', 176, 92, 34}, {'I', 112, 54, 22}},
+        [SKIN_DINO] = {{'o', 104, 196, 84}, {'O', 52, 134, 58}, {'y', 214, 240, 160},
+                       {'f', 40, 104, 48}, {'F', 84, 160, 72}, {'i', 255, 196, 60}, {'I', 214, 110, 30}},
+        [SKIN_GOLD] = {{'o', 255, 208, 64}, {'O', 196, 140, 24}, {'y', 255, 246, 180},
+                       {'f', 160, 110, 16}, {'F', 226, 176, 48}, {'i', 255, 255, 230}, {'I', 236, 200, 110}},
+        /* renard grand (baie) : plus vif ; renard de feu : doré */
+        [SKIN_NB]     = {{'o', 250, 140, 46}, {'O', 190, 84, 30}, {'y', 255, 204, 120},
+                         {'f', 60, 36, 30}, {'F', 110, 66, 44}, {'i', 190, 84, 30}, {'I', 120, 50, 20}},
+        [SKIN_NB + 1] = {{'o', 255, 196, 70}, {'O', 214, 120, 30}, {'y', 255, 236, 150},
+                         {'f', 90, 50, 26}, {'F', 150, 90, 40}, {'i', 214, 120, 30}, {'I', 140, 70, 20}},
+    };
+    static const col_t scarf[3][2] = {
+        {{'b', 70, 150, 255}, {'B', 34, 80, 180}},     /* petit : bleue */
+        {{'b', 255, 70, 120}, {'B', 170, 24, 70}},     /* grand (baie) : couleur fraise */
+        {{'b', 255, 120, 20}, {'B', 200, 30, 20}},     /* feu : flammes (animées au dessin) */
+    };
+    if (skin < 0 || skin >= SKIN_NB)
+        skin = SKIN_FOX;
+    int f = skin;
+    if (skin == SKIN_FOX && form == FORM_BIG)
+        f = SKIN_NB;
+    else if (skin == SKIN_FOX && form == FORM_FIRE)
+        f = SKIN_NB + 1;
+    for (int i = 0; i < 7; i++)
+        set_col(&fur[f][i]);
+    int s = form == FORM_FIRE ? 2 : form == FORM_BIG ? 1 : 0;
+    set_col(&scarf[s][0]);
+    set_col(&scarf[s][1]);
+}
+
+/* Teinte 0..359, saturation et luminosité données par les bornes lo..hi */
+uint16_t fa_hue(int hue, int lo, int hi)
+{
+    hue %= 360;
+    if (hue < 0)
+        hue += 360;
+    int f = (hue % 60) * (hi - lo) / 60;
+    int r, g, b;
+    switch (hue / 60)
+    {
+        case 0:  r = hi;     g = lo + f; b = lo;     break;
+        case 1:  r = hi - f; g = hi;     b = lo;     break;
+        case 2:  r = lo;     g = hi;     b = lo + f; break;
+        case 3:  r = lo;     g = hi - f; b = hi;     break;
+        case 4:  r = lo + f; g = lo;     b = hi;     break;
+        default: r = hi;     g = lo;     b = hi - f; break;
+    }
+    return RGB565(r, g, b);
+}
+
+void fa_set_player_rainbow(int hue)
+{
+    fa_lut['o'] = fa_hue(hue, 90, 255);
+    fa_lut['O'] = fa_hue(hue, 30, 170);
+    fa_lut['y'] = fa_hue(hue, 190, 255);
+    fa_lut['b'] = fa_hue(hue + 180, 120, 255);
+    fa_lut['B'] = fa_hue(hue + 180, 40, 170);
 }
 
 void fa_set_theme(int theme)
@@ -95,7 +169,7 @@ void fa_set_theme(int theme)
         set_col(&fixed_cols[i]);
     for (int i = 0; i < 16 && theme_cols[theme].c[i].c; i++)
         set_col(&theme_cols[theme].c[i]);
-    fa_set_player_colors(FORM_SMALL);
+    fa_set_player_colors(FORM_SMALL, SKIN_FOX);
 }
 
 /* ---- Dessin ------------------------------------------------------------------------ */
@@ -135,10 +209,99 @@ void fa_draw_flat(const art_t *a, int x, int y, int flip, uint16_t color)
     draw(a, x, y, flip, 1, color);
 }
 
-/* ---- Filou ------------------------------------------------------------------------- */
+/* ---- Filou et ses costumes ------------------------------------------------------- */
+/* Généré : corps + jambes. Couleurs propres au joueur (fa_set_player_colors) :
+ * o O y fourrure, b B écharpe, f F pattes, i I crinière ou piques. */
 
-/* Petit : 12 lignes de corps + 4 lignes de pattes */
-#define SMALL_BODY \
+#define SL_STAND \
+    "....kOooooooOk.." \
+    "....kOOk..kOOk.." \
+    "....kfFk..kfFk.." \
+    "....kfFk..kfFk.." \
+    "....kffFk.kffFk." \
+    "....kkkkk.kkkkk."
+
+#define SL_RUN1 \
+    "....kOooooooOk.." \
+    "...kOOk...kOOk.." \
+    "..kfFk.....kfFk." \
+    ".kfFk.......kfFk" \
+    "kffk........kffk" \
+    "kkk.........kkkk"
+
+#define SL_RUN2 \
+    "....kOooooooOk.." \
+    "......kOOOOk...." \
+    "......kfFkFk...." \
+    ".....kfFkkfFk..." \
+    ".....kffk.kffFk." \
+    ".....kkk..kkkkk."
+
+#define SL_RUN3 \
+    "....kOooooooOk.." \
+    "....kOOk.kOOk..." \
+    "...kfFk...kfFk.." \
+    "..kfFk.....kfFk." \
+    "..kffk.....kffFk" \
+    "..kkk......kkkkk"
+
+#define SL_JUMP \
+    "....kOooooooOk.." \
+    "...kOOk..kOOOOk." \
+    "..kfFk...kfFFFk." \
+    ".kfFk.....kkkkk." \
+    ".kffk..........." \
+    ".kkk............"
+
+#define BL_STAND \
+    ".....kOOk.kOOk.." \
+    ".....kOOk.kOOk.." \
+    ".....kfFk.kfFk.." \
+    ".....kfFk.kfFk.." \
+    ".....kffFkkffFk." \
+    ".....kkkkkkkkkk."
+
+#define BL_RUN1 \
+    ".....kOOk..kOOk." \
+    "....kOOk....kOOk" \
+    "...kfFk.....kfFk" \
+    "..kfFk......kfFk" \
+    ".kffk.......kffk" \
+    ".kkk........kkkk"
+
+#define BL_RUN2 \
+    "......kOOOOk...." \
+    "......kOOkOk...." \
+    "......kfFkFk...." \
+    ".....kfFk.kfk..." \
+    ".....kffk.kffFk." \
+    ".....kkk..kkkkk."
+
+#define BL_RUN3 \
+    ".....kOOk.kOOk.." \
+    ".....kOOk..kOOk." \
+    "....kfFk...kfFk." \
+    "...kfFk.....kfFk" \
+    "...kffk.....kffk" \
+    "...kkk......kkkk"
+
+#define BL_JUMP \
+    ".....kOOk.kOOOk." \
+    "....kOOk..kOOOOk" \
+    "...kfFk...kfFFFk" \
+    "..kfFk.....kkkk." \
+    "..kffk.........." \
+    "..kkk..........."
+
+#define BLANK6 \
+    "................" \
+    "................" \
+    "................" \
+    "................" \
+    "................" \
+    "................"
+
+#define FOX_S \
     "..........k...k." \
     ".........kok.kok" \
     ".........kOoooOk" \
@@ -152,52 +315,7 @@ void fa_draw_flat(const art_t *a, int x, int y, int flip, uint16_t color)
     "..kOOooooowwwok." \
     "...kkOooooooOk.."
 
-#define SMALL_LEGS_STAND \
-    "....kooOOOOook.." \
-    ".....kNk...kNk.." \
-    ".....kNk...kNk.." \
-    ".....kkk...kkk.."
-
-#define SMALL_LEGS_RUN1 \
-    "....kooOOOOook.." \
-    "...kNk......kNk." \
-    "..kNk........kNk" \
-    "..kk..........kk"
-
-#define SMALL_LEGS_RUN2 \
-    "....kooOOOOook.." \
-    "......kNNk......" \
-    ".....kNkkNk....." \
-    ".....kk..kk....."
-
-#define SMALL_LEGS_RUN3 \
-    "....kooOOOOook.." \
-    "....kNk...kNk..." \
-    "...kNk.....kNk.." \
-    "...kk.......kk.."
-
-#define SMALL_LEGS_JUMP \
-    "....kooOOOOook.." \
-    "...kNkk..kNNk..." \
-    "..kNk.....kkNk.." \
-    "..kk............"
-
-#define SMALL_STAND SMALL_BODY SMALL_LEGS_STAND
-
-const art_t fa_player_small[PF_NB] = {
-    [PF_STAND]  = {16, 16, SMALL_STAND},
-    [PF_RUN1]   = {16, 16, SMALL_BODY SMALL_LEGS_RUN1},
-    [PF_RUN2]   = {16, 16, SMALL_BODY SMALL_LEGS_RUN2},
-    [PF_RUN3]   = {16, 16, SMALL_BODY SMALL_LEGS_RUN3},
-    [PF_JUMP]   = {16, 16, SMALL_BODY SMALL_LEGS_JUMP},
-    [PF_SKID]   = {16, 16, SMALL_BODY SMALL_LEGS_RUN1},
-    [PF_CROUCH] = {16, 16, SMALL_STAND},
-    [PF_THROW]  = {16, 16, SMALL_STAND},
-    [PF_DEAD]   = {16, 16, SMALL_STAND},
-};
-
-/* Grand : 18 lignes de corps + 6 lignes de pattes */
-#define BIG_BODY \
+#define FOX_B \
     "..........k...k." \
     ".........kok.kok" \
     ".........kOoooOk" \
@@ -217,14 +335,14 @@ const art_t fa_player_small[PF_NB] = {
     "kwoooOOOooooOk.." \
     ".kooookOOOOOk..."
 
-#define BIG_THROW_BODY \
+#define FOX_BT \
     "..........k...k." \
     ".........kok.kok" \
     ".........kOoooOk" \
     "........kyooook." \
     "........koookokk" \
     "........kooowwwk" \
-    ".........kowkkzZ" \
+    ".........kowwkzZ" \
     ".....BbbbbbbbBkz" \
     "...BbB.kooowwok." \
     "..Bb..koooowwwok" \
@@ -237,299 +355,445 @@ const art_t fa_player_small[PF_NB] = {
     "kwoooOOOooooOk.." \
     ".kooookOOOOOk..."
 
-#define BIG_LEGS_STAND \
-    "......kNk.kNk..." \
-    "......kNk.kNk..." \
-    "......kNk.kNk..." \
-    "......kNk.kNk..." \
-    ".....kNNk.kNNk.." \
-    ".....kkkk.kkkk.."
+#define LION_S \
+    ".....kkkkkkk...." \
+    "....kIiiiiiIk..." \
+    "...kIiiyoooiIk.." \
+    "...kiiyookooik.." \
+    "...kiiyooooowwk." \
+    "...kIiiyoowwwkk." \
+    "kk..kIiiiiIkk..." \
+    "kIk.kBbbbbbbBk.." \
+    "kIkkkooooowwok.." \
+    ".kOOoooooowwwok." \
+    "....kOoooooowok." \
+    "....kkOooooOOk.."
 
-#define BIG_LEGS_RUN1 \
-    ".....kNk...kNk.." \
-    "....kNk.....kNk." \
-    "...kNk.......kNk" \
-    "..kNk.........kk" \
-    ".kNk............" \
-    ".kk............."
+#define LION_B \
+    ".....kkkkkkk...." \
+    "....kIiiiiiIk..." \
+    "...kIiiyoooiIk.." \
+    "..kIiiyookooik.." \
+    "..kiiiyooooowwk." \
+    "..kIiiiyoowwwkk." \
+    "...kIiiiiiiIk..." \
+    "....kIiiiIIk...." \
+    ".....BbbbbbbBk.." \
+    "...BbBkooowwok.." \
+    "..Bb.koooowwwok." \
+    ".....kooooowwwok" \
+    "....kyoooooowwok" \
+    "kk..koooooooowok" \
+    "kIk.koooooooooOk" \
+    "kIIkkOOooooooOk." \
+    ".kkOOOOOooooOk.." \
+    "....kkkOOOOOk..."
 
-#define BIG_LEGS_RUN2 \
-    ".......kNNk....." \
-    ".......kNNk....." \
-    "......kNkkNk...." \
-    "......kNkkNk...." \
-    ".....kNk..kNk..." \
-    ".....kk....kk..."
+#define LION_BT \
+    ".....kkkkkkk...." \
+    "....kIiiiiiIk..." \
+    "...kIiiyoooiIk.." \
+    "..kIiiyookooik.." \
+    "..kiiiyooooowwkk" \
+    "..kIiiiyoowwwkk." \
+    "...kIiiiiiiIkkzZ" \
+    "....kIiiiIIk...z" \
+    ".....BbbbbbbBk.." \
+    "...BbBkooowwok.." \
+    "..Bb.koooowwwok." \
+    ".....kooooowwwok" \
+    "....kyoooooowwok" \
+    "kk..koooooooowok" \
+    "kIk.koooooooooOk" \
+    "kIIkkOOooooooOk." \
+    ".kkOOOOOooooOk.." \
+    "....kkkOOOOOk..."
 
-#define BIG_LEGS_RUN3 \
-    "......kNk.kNk..." \
-    ".....kNk...kNk.." \
-    "....kNk.....kNk." \
-    "...kNk.......kNk" \
-    "...kk.........kk" \
-    "................"
+#define DINO_S \
+    "........kkkkkk.." \
+    ".......kooooook." \
+    ".......kowkooook" \
+    ".......koooooook" \
+    "...k...kyyyyyyk." \
+    "..kik..kkwkwkk.." \
+    ".kiiikkooooyk..." \
+    "kOkiBbbbbbbBk..." \
+    "kOOkooooyyyok..." \
+    ".kOOoooyyyyok..." \
+    "..kkOoooyyyok..." \
+    "....kkOOooOk...."
 
-#define BIG_LEGS_JUMP \
-    ".....kNk..kNk..." \
-    "....kNk....kNk.." \
-    "...kNk......kkNk" \
-    "...kk..........." \
-    "................" \
-    "................"
+#define DINO_B \
+    "........kkkkkk.." \
+    ".......kooooook." \
+    ".......kowkooook" \
+    ".......koooooook" \
+    ".......kooooooOk" \
+    ".......kyyyyyyk." \
+    "...k...kkwkwkk.." \
+    "..kik.kooooyk..." \
+    ".kiiikBbbbbbBk.." \
+    "..kiBbkooyyyok.." \
+    "..kiikoooyyyyok." \
+    "...kikoooyyyyok." \
+    "....koooooyyyok." \
+    "k...kooooooyyok." \
+    "kOk.kOoooooyyok." \
+    "kOOkkOOooooooOk." \
+    ".kOOOOOOooooOk.." \
+    "..kkkkkOOOOOk..."
 
-#define BLANK8 \
-    "................................................................" \
-    "................................................................"
+#define DINO_BT \
+    "........kkkkkk.." \
+    ".......kooooook." \
+    ".......kowkooook" \
+    ".......koooooook" \
+    ".......kooooooOk" \
+    ".......kyyyyyyk." \
+    "...k...kkwkwkkzZ" \
+    "..kik.kooooyk..z" \
+    ".kiiikBbbbbbBk.." \
+    "..kiBbkooyyyok.." \
+    "..kiikoooyyyyok." \
+    "...kikoooyyyyok." \
+    "....koooooyyyok." \
+    "k...kooooooyyok." \
+    "kOk.kOoooooyyok." \
+    "kOOkkOOooooooOk." \
+    ".kOOOOOOooooOk.." \
+    "..kkkkkOOOOOk..."
 
-const art_t fa_player_big[PF_NB] = {
-    [PF_STAND]  = {16, 24, BIG_BODY BIG_LEGS_STAND},
-    [PF_RUN1]   = {16, 24, BIG_BODY BIG_LEGS_RUN1},
-    [PF_RUN2]   = {16, 24, BIG_BODY BIG_LEGS_RUN2},
-    [PF_RUN3]   = {16, 24, BIG_BODY BIG_LEGS_RUN3},
-    [PF_JUMP]   = {16, 24, BIG_BODY BIG_LEGS_JUMP},
-    [PF_SKID]   = {16, 24, BIG_BODY BIG_LEGS_RUN1},
-    [PF_CROUCH] = {16, 24, BLANK8 SMALL_STAND},
-    [PF_THROW]  = {16, 24, BIG_THROW_BODY BIG_LEGS_RUN2},
-    [PF_DEAD]   = {16, 24, BIG_BODY BIG_LEGS_STAND},
+#define SMALL_SET(n) { \
+    [PF_STAND] = {16, 18, n##_S SL_STAND}, \
+    [PF_RUN1] = {16, 18, n##_S SL_RUN1}, \
+    [PF_RUN2] = {16, 18, n##_S SL_RUN2}, \
+    [PF_RUN3] = {16, 18, n##_S SL_RUN3}, \
+    [PF_JUMP] = {16, 18, n##_S SL_JUMP}, \
+    [PF_SKID] = {16, 18, n##_S SL_RUN1}, \
+    [PF_CROUCH] = {16, 18, n##_S SL_STAND}, \
+    [PF_THROW] = {16, 18, n##_S SL_STAND}, \
+    [PF_DEAD] = {16, 18, n##_S SL_STAND}, \
+}
+#define BIG_SET(n) { \
+    [PF_STAND] = {16, 24, n##_B BL_STAND}, \
+    [PF_RUN1] = {16, 24, n##_B BL_RUN1}, \
+    [PF_RUN2] = {16, 24, n##_B BL_RUN2}, \
+    [PF_RUN3] = {16, 24, n##_B BL_RUN3}, \
+    [PF_JUMP] = {16, 24, n##_B BL_JUMP}, \
+    [PF_SKID] = {16, 24, n##_B BL_RUN1}, \
+    [PF_THROW] = {16, 24, n##_BT BL_RUN2}, \
+    [PF_DEAD] = {16, 24, n##_B BL_STAND}, \
+    [PF_CROUCH] = {16, 24, BLANK6 n##_S SL_STAND}, \
+}
+
+/* [forme du costume][0 petit, 1 grand][dessin] ; le dino d'or reprend le dino */
+static const art_t player_art[3][2][PF_NB] = {
+    {SMALL_SET(FOX), BIG_SET(FOX)},
+    {SMALL_SET(LION), BIG_SET(LION)},
+    {SMALL_SET(DINO), BIG_SET(DINO)},
 };
+
+const art_t *fa_player(int skin, int big)
+{
+    static const uint8_t shape[SKIN_NB] = {0, 1, 2, 2};
+    return player_art[shape[skin < SKIN_NB ? skin : 0]][big ? 1 : 0];
+}
 
 /* ---- Ennemis ---------------------------------------------------------------------- */
 
-const art_t fa_slime[3] = {
-    {16, 16,
-     "................"
-     "................"
-     "................"
-     "......kkkk......"
-     "....kklllgkk...."
-     "...klllggggGk..."
-     "..kllgggggggGk.."
-     "..klgwkgggwkGk.."
-     ".klggwkgggwkgGk."
-     ".klggggggggggGk."
-     ".kgggggrrgggggGk"
-     ".kggggggggggggGk"
-     "kgggggggggggggGk"
-     "kGggggggggggGGGk"
-     "kGGGGGGGGGGGGGGk"
-     ".kkkkkkkkkkkkkk."},
-    {16, 16,
-     "................"
-     "................"
-     "................"
-     "................"
-     "................"
-     ".....kkkkkk....."
-     "...kklllgggkk..."
-     "..klllggggggGk.."
-     ".kllgwkgggwkgGk."
-     ".klggwkgggwkgGk."
-     "klgggggrrgggggGk"
-     "kggggggggggggggk"
-     "kgggggggggggggGk"
-     "kGgggggggggggGGk"
-     "kGGGGGGGGGGGGGGk"
-     "kkkkkkkkkkkkkkkk"},
-    {16, 16,
-     "................"
-     "................"
-     "................"
-     "................"
-     "................"
-     "................"
-     "................"
-     "................"
-     "................"
-     "................"
-     "................"
-     "...kkkkkkkkkk..."
-     ".kklllggggggGkk."
-     "klggkkgggkkgggGk"
-     "kGGGGGGGGGGGGGGk"
-     ".kkkkkkkkkkkkkk."},
-};
+const art_t fa_slime[4] = {
+    {24, 20,
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "........kkkkkkkk........"
+     "......kkllllggggkk......"
+     "....kklllllgggggggkk...."
+     "...kllllwgggggggggggk..."
+     "..kllllwlggggggggggggk.."
+     ".klllggggwwwggwwwgggggk."
+     ".klggggggwkwggwkwgggggk."
+     ".kgggggggwkkggwkkgggggk."
+     "kggggggggwwkggwwkgggGGGk"
+     ".kggggggpggggggggpGGGGk."
+     ".kgggglggggRwRRRGGGGGGk."
+     ".kggggggggggRrRGlGGGGGk."
+     "..kgggggggggGGGGGGGGGk.."
+     "...kgggggggGGGGGGGGGk..."
+     "....kkgggGGGGGGGGGkk...."
+     "......kkGGGGGGGGkk......"},
+    {24, 20,
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "........kkkkkkkk........"
+     ".....kkkllllggggkkk....."
+     "...kklllllgggggggggkk..."
+     "..klllllwggggggggggggk.."
+     ".klllggwlgggggggggggggk."
+     "kllggggggwwwggwwwggggggk"
+     "kggggggggwkwggwkwggggggk"
+     "gggggggggwkkggwkkggggGGG"
+     "kggggggggwwkggwwkgGGGGGk"
+     "kggggglgpgggggggGpGGGGGk"
+     ".kgggggggggRwRRRlGGGGGk."
+     "..kggggggggGRrRGGGGGGk.."
+     "...kkggggGGGGGGGGGGkk..."
+     ".....kkkGGGGGGGGkkk....."},
+    {24, 20,
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "....kkkkkkkkkkkkkkkk...."
+     "..kklllllgggggggggggkk.."
+     ".klllgggwgggggggggggggk."
+     "kggggggwkgkgggkgkggggggk"
+     "kggggggggkgggggkggGGGGGk"
+     ".kggggggkgkgggkGkGGGGGk."
+     "..kkgglgggGGGGGGGGGGkk.."},
+    {24, 20,
+     "........................"
+     "........................"
+     ".........kkkkkk........."
+     ".......kklllgggkk......."
+     "......kllllggggggk......"
+     ".....kllwlggggggggk....."
+     "....kllwlggggggggggk...."
+     "...klllgggggggggggggk..."
+     "...klggggwwwggwwwgggk..."
+     "..klgggggwkwggwkwggggk.."
+     "..kggggggwkkggwkkgggGk.."
+     "..kggggggwwkggwwkggGGk.."
+     "..kgggggpggggggggpGGGk.."
+     "..kggglggggRwRRRGGGGGk.."
+     "...kggggggggRrRGlGGGk..."
+     "...kgggggggggGGGGGGGk..."
+     "....kgggggggGGGGGGGk...."
+     ".....kggggGGGGGGGGk....."
+     "......kggGGGGGGGGk......"
+     ".......kkGGGGGGkk......."}};
 
 const art_t fa_hedgehog[2] = {
-    {16, 16,
-     "................"
-     "................"
-     "................"
-     "....k.k.k......."
-     "...kWkWkWk.k...."
-     "..kNWNWNWNkW...."
-     ".kWNnNnNnNnNk..."
-     "kNnNnNnNnNnNtk.."
-     "kWnNnNnNnNnttkk."
-     "kNnNnNnNnNntkwtk"
-     "kWnNnNnNnNtttttk"
-     ".kNnNnNnNntttxxk"
-     ".kNNNNNNNnttkkk."
-     "..kkkkkkkkkkk..."
-     "...kNk...kNk...."
-     "...kkk...kkk...."},
-    {16, 16,
-     "................"
-     "................"
-     "................"
-     "....k.k.k......."
-     "...kWkWkWk.k...."
-     "..kNWNWNWNkW...."
-     ".kWNnNnNnNnNk..."
-     "kNnNnNnNnNnNtk.."
-     "kWnNnNnNnNnttkk."
-     "kNnNnNnNnNntkwtk"
-     "kWnNnNnNnNtttttk"
-     ".kNnNnNnNntttxxk"
-     ".kNNNNNNNnttkkk."
-     "..kkkkkkkkkkk..."
-     "....kNk.kNk....."
-     "....kkk.kkk....."},
-};
+    {24, 20,
+     "........................"
+     "........k..k............"
+     ".....k.kWkkWk.k........."
+     "....kWkkNkkNkkWk........"
+     "...kkNkNNNNNNkNk........"
+     "..kWNNNNNNNNNNNNk......."
+     "..kNWNNnnnnnnNNNk......."
+     ".kNNNnnnnnnnnnnnk......."
+     ".kWNNNnnnnnnnnnnnk......"
+     ".kNNNNnnnnnnnnnnnnkk...."
+     "kNNNnnnnnnnnnnttwkttk..."
+     "kNNNnnnnnnnnntttwktttkk."
+     "knnnnnnnnnnntttttttttxxk"
+     "knnnnnnnnnnntttttttttxk."
+     "knnnnnnnnnnnttttttttttk."
+     ".knnnnnnnnnNNttptttRRk.."
+     "..knnnnnnNNNNNttttttk..."
+     "...knnnnNNNNNNNNkkkk...."
+     "....kkNNNNNNNNNNk......."
+     ".....kNNNkkkkNNNk......."},
+    {24, 20,
+     "........................"
+     "........k..k............"
+     ".....k.kWkkWk.k........."
+     "....kWkkNkkNkkWk........"
+     "...kkNkNNNNNNkNk........"
+     "..kWNNNNNNNNNNNNk......."
+     "..kNWNNnnnnnnNNNk......."
+     ".kNNNnnnnnnnnnnnk......."
+     ".kWNNNnnnnnnnnnnnk......"
+     ".kNNNNnnnnnnnnnnnnkk...."
+     "kNNNnnnnnnnnnnttwkttk..."
+     "kNNNnnnnnnnnntttwktttkk."
+     "knnnnnnnnnnntttttttttxxk"
+     "knnnnnnnnnnntttttttttxk."
+     "knnnnnnnnnnnttttttttttk."
+     ".knnnnnnnnnNNttptttRRk.."
+     "..knnnnnnNNNNNttttttk..."
+     "...knnnnNNNNNNNNkkkk...."
+     "....kkkNNNNNNkkNNNk....."
+     ".......kNNNkk.kNNNk....."}};
 
 const art_t fa_bird[2] = {
-    {16, 16,
-     "................"
-     "................"
-     "...kk..........."
-     "..kUuk.........."
-     "..kUuuk........."
-     "...kUuuk...kkk.."
-     "....kUuukkkuuuk."
-     ".kk..kkuuuuukwuk"
-     "kUuk.kuuuuuuuuYk"
-     ".kUukcccuuuuuYk."
-     "..kkcccccuuuuk.."
-     "....kcccccckk..."
-     ".....kkkkkk....."
-     "................"
-     "................"
-     "................"},
-    {16, 16,
-     "................"
-     "................"
-     "................"
-     "................"
-     "................"
-     "...........kkk.."
-     "........kkkuuuk."
-     ".kk..kkuuuuukwuk"
-     "kUuk.kuuuuuuuuYk"
-     ".kUukcccuuuuuYk."
-     "..kkcUuuucuuuk.."
-     "...kUuuukcckk..."
-     "..kUuuk.kkk....."
-     "..kUuk.........."
-     "...kk..........."
-     "................"},
-};
+    {24, 18,
+     ".........k.............."
+     "........kPk............."
+     ".......kPRRk............"
+     ".......kRRRkkk.........."
+     "......kRRRRrrrk........."
+     ".....krRRRRRrkkkk......."
+     ".k..krRRRRRRrrwwrk......"
+     "kPkkrrRRRRRRrrwkwrk....."
+     "kPRRrrrrrrrrrrwwrrkkk..."
+     ".kRRrrrrrrrrrrrrrRYYYk.."
+     "..kRrrrrrttttttrRRqqqqk."
+     "..kRrrrrttttttttRRkkkk.."
+     "...krrrttttttttttRk....."
+     "....krrrttttttttRk......"
+     ".....krrrttttttRk......."
+     "......kkRRRRRRkk........"
+     "........kkkkkk.........."
+     ".........kqkkqk........."},
+    {24, 18,
+     "........................"
+     "........................"
+     "........................"
+     "........kkkkkk.........."
+     "......kkrrrrrrk........."
+     ".....krrrrrrrkkkk......."
+     ".k..krrrrrrrrrwwrk......"
+     "kPkkrrrrrrrrrrwkwrk....."
+     "kPRRrrrrrrrrrrwwrrkkk..."
+     ".kRRrrrrrrrrrrrrrRYYYk.."
+     "..kRrrRRRRRRRttrRRqqqqk."
+     "..kRrrRRRRRRRtttRRkkkk.."
+     "...krrrRRRRRRttttRk....."
+     "....krrRRRRRttttRk......"
+     ".....krrRRRRtttRk......."
+     "......kkPRRRRRkk........"
+     "........kkkkkk.........."
+     ".........kqkkqk........."}};
 
 const art_t fa_bat[3] = {
-    {16, 16,
-     ".......kk......."
-     ".......kk......."
-     "......kVVk......"
-     ".....kVvvVk....."
-     ".....kVvvVk....."
-     ".....kVvvVk....."
-     ".....kvrrvk....."
-     ".....kvvvvk....."
-     "......kvvk......"
-     "......kVVk......"
-     ".......kk......."
-     "................"
-     "................"
-     "................"
-     "................"
-     "................"},
-    {16, 16,
-     "................"
-     "................"
-     "kk............kk"
-     "kVk..k....k..kVk"
-     "kVVk.kk..kk.kVVk"
-     ".kVVkvVkkVvkVVk."
-     ".kVvVvvvvvvVvVk."
-     "..kVvvrvvrvvVk.."
-     "..kkVvvvvvvvkk.."
-     "....kvwvvwvk...."
-     ".....kvvvvk....."
-     "......kkkk......"
-     "................"
-     "................"
-     "................"
-     "................"},
-    {16, 16,
-     "................"
-     "................"
-     "................"
-     "................"
-     ".....k....k....."
-     ".....kk..kk....."
-     "....kvVkkVvk...."
-     "...kvvrvvrvvk..."
-     "..kVvvvvvvvvVk.."
-     ".kVVkvwvvwvkVVk."
-     "kVVk.kvvvvk.kVVk"
-     "kVk...kkkk...kVk"
-     "kk............kk"
-     "................"
-     "................"
-     "................"},
-};
+    {24, 18,
+     "...........kkk.........."
+     "..........kVkVk........."
+     ".........kmmvvk........."
+     "........kmmvvvvk........"
+     "........kmvvvvvk........"
+     ".......kmmvvvvvvk......."
+     ".......kmvvvvvvvk......."
+     ".......kvvvvvvvvk......."
+     ".......kvvvvvvvvk......."
+     ".......kvvvvvvvVk......."
+     ".......kvvvvvvVVk......."
+     ".......kvvvvvVVVk......."
+     ".......kvvYvVVYVk......."
+     "........kvvvVVVk........"
+     "........kvvVVVVk........"
+     ".........kVVvVk........."
+     "..........kkkk.........."
+     "........................"},
+    {24, 18,
+     "........................"
+     "........................"
+     "k.........k...k........."
+     "mkk......kVk.kVk......kk"
+     "VVVkkk...kvkkkvk...kkkVV"
+     "VVVmVVkkkmmvvvvkkkkVVmVV"
+     "kVVVVVmVVmvvvvvkVVmVVVVV"
+     ".kVVVVVVVvvvvvvvVVVVVVVk"
+     "..kkkVVVVvvYvYvvVVVVkkk."
+     ".....kkkVvvvvvVVVkkk...."
+     ".......kvvvvvVVVk......."
+     "........kvvwVwVk........"
+     "........kvvVVVVk........"
+     ".........kkkkkk........."
+     "........................"
+     "........................"
+     "........................"
+     "........................"},
+    {24, 18,
+     "........................"
+     "........................"
+     "..........k...k........."
+     ".........kVk.kVk........"
+     ".........kvkkkvk........"
+     "........kmmvvvvk........"
+     "........kmvvvvvk........"
+     ".......kmvvvvvvvk......."
+     ".....kkkvvvYvYvvkkkk...."
+     ".kkkkVmVVvvvvvVVVVmVkkkk"
+     "kVVmVVVVVvvvvVVVVVVVVmVV"
+     "mVVVVVVVVvvwVwVkVVVVVVVV"
+     "VVVVVVkkVvvVVVVkVkkVVVVV"
+     "VkVkkk..kkkkkkk.k..kkkVk"
+     "k.k...................k."
+     "........................"
+     "........................"
+     "........................"}};
 
 const art_t fa_beetle[3] = {
-    {16, 16,
-     "................"
-     "................"
-     "................"
-     "................"
-     ".....kkkkkk....."
-     "...kkClcCCCkk..."
-     "..kClcCCCCCCUk.."
-     ".kClCCCCCCCCUkk."
-     ".kCCCCCCCCCCUkwk"
-     "kCCCCCCCCCCUkxwk"
-     "kUCCCCCCCCUUkkkk"
-     "kUUUUUUUUUUkdddk"
-     ".kkkkkkkkkkkkkk."
-     "..kdk.kdk.kdk..."
-     ".kdk.kdk.kdk...."
-     ".kk..kk..kk....."},
-    {16, 16,
-     "................"
-     "................"
-     "................"
-     "................"
-     ".....kkkkkk....."
-     "...kkClcCCCkk..."
-     "..kClcCCCCCCUk.."
-     ".kClCCCCCCCCUkk."
-     ".kCCCCCCCCCCUkwk"
-     "kCCCCCCCCCCUkxwk"
-     "kUCCCCCCCCUUkkkk"
-     "kUUUUUUUUUUkdddk"
-     ".kkkkkkkkkkkkkk."
-     "...kdk.kdk.kdk.."
-     "...kdk.kdk.kdk.."
-     "...kk..kk..kk..."},
-    {16, 16,
-     "................"
-     "................"
-     "................"
-     "................"
-     "................"
-     "................"
-     ".....kkkkkk....."
-     "...kkClcCCCkk..."
-     "..kClcCCCCCCUk.."
-     ".kClCCCCCCCCCUk."
-     ".kCCCCCCCCCCCUk."
-     "kCCCCCCCCCCCCCUk"
-     "kUCCCCCCCCCCCUUk"
-     "kUUUUUUUUUUUUUUk"
-     ".kddddddddddddk."
-     "..kkkkkkkkkkkk.."},
-};
+    {24, 20,
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "..........k............."
+     ".....kkkkkckkkkk.......k"
+     "....kcccccUuuuuuk..k..kY"
+     "..kkccccuuUuuuuuukkYkkdk"
+     ".kccccwuuuUuuucuuuudkdk."
+     ".kccucuuuuUuuuuuuudddk.."
+     "kcuuuuuuuuUuuuuuudddddk."
+     "kuuuuuuuuuUuuuUuddddwwdk"
+     "kuuuuuUuuuUuuuuuddddwkdk"
+     "kuuuuuuuuuUuuuuUdddddddk"
+     ".kuuuuuuuuUuuUUUUdddddk."
+     ".kUUUUUUUUUUUUUUUUdddk.."
+     "..kkUUUUUUUUUUUUUkkkk..."
+     "...kdUUUUdUUUUdUk......."
+     "..kdkkkkdkUkkdkk........"},
+    {24, 20,
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "..........k............."
+     ".....kkkkkckkkkk.......k"
+     "....kcccccUuuuuuk..k..kY"
+     "..kkccccuuUuuuuuukkYkkdk"
+     ".kccccwuuuUuuucuuuudkdk."
+     ".kccucuuuuUuuuuuuudddk.."
+     "kcuuuuuuuuUuuuuuudddddk."
+     "kuuuuuuuuuUuuuUuddddwwdk"
+     "kuuuuuUuuuUuuuuuddddwkdk"
+     "kuuuuuuuuuUuuuuUdddddddk"
+     ".kuuuuuuuuUuuUUUUdddddk."
+     ".kUUUUUUUUUUUUUUUUdddk.."
+     "..kkUUUUUUUUUUUUUkkkk..."
+     "....kdUUUUdUUUUdk......."
+     ".....kdkkkUdkkkkdk......"},
+    {24, 20,
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "........................"
+     "..........k............."
+     ".....kkkkkckkkkk........"
+     "....kcccccUuuuuuk......."
+     "..kkccccuuUuuuuuukk....."
+     ".kccccwuuuUuuucuuuuk...."
+     ".kccucuuuuUuuuuuuuuk...."
+     "kcuuuuuuuuUuuuuuuuuuk..."
+     "kuuuuuuuuuUuuuUuuuuUk..."
+     "kuuuuuUuuuUuuuuuuUUUk..."
+     "kuuuuuuuuuUuuuuUUUUUk..."
+     ".kuuuuuuuuUuuUUUUUUk...."
+     ".kUUUUUUUUUUUUUUUUUk...."
+     "..kkUUUUUUUUUUUwkkk....."
+     "....kUUUUUUUUUUUk......."}};
 
 /* ---- Bonus ----------------------------------------------------------------------- */
 
@@ -1249,6 +1513,482 @@ const art_t fa_tiles[TI_NB] = {
      "kkkkkkkkkkkkkkkk"
      "kSSSSSSSSSSSSSSk"
      "kkkkkkkkkkkkkkkk"},
+    [TI_PIPE_TL] = {16, 16,
+     "kkkkkkkkkkkkkkkk"
+     "kGdddddddddddddd"
+     "klwllggggggggggg"
+     "klwllggggggggggg"
+     "klwllggggggggggg"
+     "klwllggggggggggg"
+     "kkkkkkkkkkkkkkkk"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"},
+    [TI_PIPE_TR] = {16, 16,
+     "kkkkkkkkkkkkkkkk"
+     "ddddddddddddddGk"
+     "ggggggggggGGgGGk"
+     "ggggggggggGGgGGk"
+     "ggggggggggGGgGGk"
+     "ggggggggggGGgGGk"
+     "kkkkkkkkkkkkkkkk"
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."},
+    [TI_PIPE_L] = {16, 16,
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"
+     "..klwlgggggggggg"},
+    [TI_PIPE_R] = {16, 16,
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."
+     "gggggggggGgGGk.."},
+    [TI_CANNON] = {16, 16,
+     "................"
+     "kkkkkkkkkkkkkkkk"
+     "kxdDDDDDDDDDDdxk"
+     "kxdDwwDDDDDDDdxk"
+     "kxddDDDDDDDDddxk"
+     "kxddddddddddddxk"
+     "kxddddddddddddxk"
+     "kxdddddddddddDxk"
+     "kkkkkkkkkkkkkkkk"
+     "..kssssssssssk.."
+     "..kYYkkYYkkYYk.."
+     "..kkYYkkYYkkYk.."
+     "..kYkkYYkkYYkk.."
+     "..kssssssssssk.."
+     ".ksSSSSSSSSSSSk."
+     "kkkkkkkkkkkkkkkk"},
+    [TI_TRAMP] = {16, 16,
+     "................"
+     "kkkkkkkkkkkkkkkk"
+     "kpwpwpwpwpwpwpwk"
+     "kPPPPPPPPPPPPPPk"
+     "kkkkkkkkkkkkkkkk"
+     ".kYk........kYk."
+     ".kYk........kYk."
+     ".kYk........kYk."
+     ".kYk........kYk."
+     ".kYk........kYk."
+     ".kYk........kYk."
+     ".kYk........kYk."
+     ".kYk........kYk."
+     ".kYk........kYk."
+     "kkYkk......kkYkk"
+     "kqqqk......kqqqk"},
+    [TI_TRAMP_DOWN] = {16, 16,
+     "................"
+     "................"
+     "................"
+     "................"
+     "kkk..........kkk"
+     "kYkk........kkYk"
+     "kYkpkkkkkkkkpkYk"
+     ".kYkpwpwpwpwkYk."
+     ".kYkkPPPPPPkkYk."
+     ".kYk.kkkkkk.kYk."
+     ".kYk........kYk."
+     ".kYk........kYk."
+     ".kYk........kYk."
+     ".kYk........kYk."
+     "kkYkk......kkYkk"
+     "kqqqk......kqqqk"},
+    [TI_CLOUD] = {16, 16,
+     "....DDDD..DDD..."
+     "..DDwwwwDDwwwDD."
+     ".DwwwwwwwwwwwwwD"
+     "DwwwwwwwwwwwwwwD"
+     "DwwwwwwwwwwwwwwD"
+     "DWwwwwwwwwwwwwWD"
+     ".DWWwwwWWwwwWWD."
+     "..DDWWDDDWWWDD.."
+     "....DD...DDD...."
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"},
+    [TI_FCLOUD] = {16, 16,
+     "....mmmm..mmm..."
+     "..mmppppmmpppmm."
+     ".mpwwppppppppppm"
+     "mppppppppppppppm"
+     "mppppppppppppppm"
+     "mPppppppppppppPm"
+     ".mPPpppPPpppPPm."
+     "..mmPPmmmPPPmm.."
+     "....mm...mmm...."
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"},
+    [TI_CRUMBLE] = {16, 16,
+     "0000000000000000"
+     "0777707777777770"
+     "0788070788888780"
+     "0788807888008780"
+     "0788880788808780"
+     "0000000000080000"
+     "0777707777707770"
+     "0788708888070780"
+     "0788870880787780"
+     "0788887008887780"
+     "0000000000000000"
+     "0777777707777770"
+     "0788807770888780"
+     "0788880788088780"
+     "0999999099999990"
+     "0000000000000000"},
+    [TI_FAN0] = {16, 16,
+     "kkkkkkkkkkkkkkkk"
+     "khhhhhhhhhhhhhsk"
+     "khkkkkkkkkkkkksk"
+     "khwwddddddddwwsk"
+     "khdwwddddddwwdsk"
+     "khddwwddddwwddsk"
+     "khdddwwddwwdddsk"
+     "khddddwwwwddddsk"
+     "khddddwwwwddddsk"
+     "khdddwwddwwdddsk"
+     "khddwwddddwwddsk"
+     "khdwwddddddwwdsk"
+     "khwwddddddddwwsk"
+     "khkkkkkkkkkkkksk"
+     "kSSSSSSSSSSSSSSk"
+     "kkkkkkkkkkkkkkkk"},
+    [TI_FAN1] = {16, 16,
+     "kkkkkkkkkkkkkkkk"
+     "khhhhhhhhhhhhhsk"
+     "khkkkkkkkkkkkksk"
+     "khdddddwwdddddsk"
+     "khdddddwwdddddsk"
+     "khdddddwwdddddsk"
+     "khdddddwwdddddsk"
+     "khwwwwwwwwwwwwsk"
+     "khwwwwwwwwwwwwsk"
+     "khdddddwwdddddsk"
+     "khdddddwwdddddsk"
+     "khdddddwwdddddsk"
+     "khdddddwwdddddsk"
+     "khkkkkkkkkkkkksk"
+     "kSSSSSSSSSSSSSSk"
+     "kkkkkkkkkkkkkkkk"},
+    [TI_CONV0] = {16, 16,
+     "kkkkkkkkkkkkkkkk"
+     "YYdddddYYYdddddY"
+     "YdddddYYYdddddYY"
+     "dddddYYYdddddYYY"
+     "ddddYYYdddddYYYd"
+     "kkkkkkkkkkkkkkkk"
+     "kssssssssssssssk"
+     "kssssssssssssssk"
+     "kssshssshssshssk"
+     "kssssssssssssssk"
+     "kssssssssssssssk"
+     "ksshssshssshsssk"
+     "kssssssssssssssk"
+     "kssssssssssssssk"
+     "kSSSSSSSSSSSSSSk"
+     "kkkkkkkkkkkkkkkk"},
+    [TI_CONV1] = {16, 16,
+     "kkkkkkkkkkkkkkkk"
+     "dddddYYYdddddYYY"
+     "ddddYYYdddddYYYd"
+     "dddYYYdddddYYYdd"
+     "ddYYYdddddYYYddd"
+     "kkkkkkkkkkkkkkkk"
+     "kssssssssssssssk"
+     "kssssssssssssssk"
+     "kssshssshssshssk"
+     "kssssssssssssssk"
+     "kssssssssssssssk"
+     "ksshssshssshsssk"
+     "kssssssssssssssk"
+     "kssssssssssssssk"
+     "kSSSSSSSSSSSSSSk"
+     "kkkkkkkkkkkkkkkk"},
+    [TI_CONV2] = {16, 16,
+     "kkkkkkkkkkkkkkkk"
+     "dddYYYdddddYYYdd"
+     "ddYYYdddddYYYddd"
+     "dYYYdddddYYYdddd"
+     "YYYdddddYYYddddd"
+     "kkkkkkkkkkkkkkkk"
+     "kssssssssssssssk"
+     "kssssssssssssssk"
+     "kssshssshssshssk"
+     "kssssssssssssssk"
+     "kssssssssssssssk"
+     "ksshssshssshsssk"
+     "kssssssssssssssk"
+     "kssssssssssssssk"
+     "kSSSSSSSSSSSSSSk"
+     "kkkkkkkkkkkkkkkk"},
+    [TI_CONV3] = {16, 16,
+     "kkkkkkkkkkkkkkkk"
+     "dYYYdddddYYYdddd"
+     "YYYdddddYYYddddd"
+     "YYdddddYYYdddddY"
+     "YdddddYYYdddddYY"
+     "kkkkkkkkkkkkkkkk"
+     "kssssssssssssssk"
+     "kssssssssssssssk"
+     "kssshssshssshssk"
+     "kssssssssssssssk"
+     "kssssssssssssssk"
+     "ksshssshssshsssk"
+     "kssssssssssssssk"
+     "kssssssssssssssk"
+     "kSSSSSSSSSSSSSSk"
+     "kkkkkkkkkkkkkkkk"},
+    [TI_SPIKE_IN] = {16, 16,
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"
+     "kkkkkkkkkkkkkkkk"
+     "ksSksSksSksSksSk"
+     "kkkkkkkkkkkkkkkk"},
+    [TI_SPIKE_HALF] = {16, 16,
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"
+     ".k...k...k...k.."
+     "kWk.kWk.kWk.kWk."
+     "kWk.kWk.kWk.kWk."
+     "kkkkkkkkkkkkkkkk"
+     "ksSksSksSksSksSk"
+     "kkkkkkkkkkkkkkkk"},
+    [TI_BLINK_A] = {16, 16,
+     "kkkkkkkkkkkkkkkk"
+     "kmmmmmmmmmmmmmmk"
+     "kmvvvvvvvvvvvvVk"
+     "kmvvvvvvvvvvvvVk"
+     "kmvvvvvvvvvvvvVk"
+     "kmvvvvvvvvvvvvVk"
+     "kmvvvvvvvvvvvvVk"
+     "kmvvvvvvvvvvvvVk"
+     "kmvvvvvvvvvvvvVk"
+     "kmvvvvvvvvvvvvVk"
+     "kmvvvvvvvvvvvvVk"
+     "kmvvvvvvvvvvvvVk"
+     "kmvvvvvvvvvvvvVk"
+     "kmvvvvvvvvvvvvVk"
+     "kVVVVVVVVVVVVVVk"
+     "kkkkkkkkkkkkkkkk"},
+    [TI_BLINK_A_OFF] = {16, 16,
+     "v..v..v..v..v..v"
+     "................"
+     "................"
+     "v..............v"
+     "................"
+     "................"
+     "v..............v"
+     "................"
+     "................"
+     "v..............v"
+     "................"
+     "................"
+     "v..............v"
+     "................"
+     "................"
+     "v..v..v..v..v..v"},
+    [TI_BLINK_B] = {16, 16,
+     "kkkkkkkkkkkkkkkk"
+     "kwwwwwwwwwwwwwwk"
+     "kwccccccccccccCk"
+     "kwccccccccccccCk"
+     "kwccccccccccccCk"
+     "kwccccccccccccCk"
+     "kwccccccccccccCk"
+     "kwccccccccccccCk"
+     "kwccccccccccccCk"
+     "kwccccccccccccCk"
+     "kwccccccccccccCk"
+     "kwccccccccccccCk"
+     "kwccccccccccccCk"
+     "kwccccccccccccCk"
+     "kCCCCCCCCCCCCCCk"
+     "kkkkkkkkkkkkkkkk"},
+    [TI_BLINK_B_OFF] = {16, 16,
+     "c..c..c..c..c..c"
+     "................"
+     "................"
+     "c..............c"
+     "................"
+     "................"
+     "c..............c"
+     "................"
+     "................"
+     "c..............c"
+     "................"
+     "................"
+     "c..............c"
+     "................"
+     "................"
+     "c..c..c..c..c..c"},
+    [TI_TRAMP_L] = {16, 16,
+     "................"
+     "kkkkkkkkkkkkkkkk"
+     "kpwwppwwppwwppww"
+     "kPPPPPPPPPPPPPPP"
+     "kkkkkkkkkkkkkkkk"
+     "k..Y....k....Y.."
+     "k..k....Y....k.."
+     "k..Y....k....Y.."
+     "kkkkkkkkkkkkkkkk"
+     "kYYYYYYYYYYYYYYY"
+     "kkkkkkkkkkkkkkkk"
+     ".kYk............"
+     ".kYk............"
+     ".kYk............"
+     ".kYk............"
+     ".kqqk..........."},
+    [TI_TRAMP_L_DOWN] = {16, 16,
+     "................"
+     "................"
+     "................"
+     "................"
+     "kkkkkkkkkkkkkkkk"
+     "kpwwppwwppwwppww"
+     "kPPPPPPPPPPPPPPP"
+     "kkkkkkkkkkkkkkkk"
+     "kkkkkkkkkkkkkkkk"
+     "kYYYYYYYYYYYYYYY"
+     "kkkkkkkkkkkkkkkk"
+     ".kYk............"
+     ".kYk............"
+     ".kYk............"
+     ".kYk............"
+     ".kqqk..........."},
+    [TI_TRAMP_M] = {16, 16,
+     "................"
+     "kkkkkkkkkkkkkkkk"
+     "ppwwppwwppwwppww"
+     "PPPPPPPPPPPPPPPP"
+     "kkkkkkkkkkkkkkkk"
+     "...Y....k....Y.."
+     "...k....Y....k.."
+     "...Y....k....Y.."
+     "kkkkkkkkkkkkkkkk"
+     "YYYYYYYYYYYYYYYY"
+     "kkkkkkkkkkkkkkkk"
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"},
+    [TI_TRAMP_M_DOWN] = {16, 16,
+     "................"
+     "................"
+     "................"
+     "................"
+     "kkkkkkkkkkkkkkkk"
+     "ppwwppwwppwwppww"
+     "PPPPPPPPPPPPPPPP"
+     "kkkkkkkkkkkkkkkk"
+     "kkkkkkkkkkkkkkkk"
+     "YYYYYYYYYYYYYYYY"
+     "kkkkkkkkkkkkkkkk"
+     "................"
+     "................"
+     "................"
+     "................"
+     "................"},
+    [TI_TRAMP_R] = {16, 16,
+     "................"
+     "kkkkkkkkkkkkkkkk"
+     "ppwwppwwppwwppwk"
+     "PPPPPPPPPPPPPPPk"
+     "kkkkkkkkkkkkkkkk"
+     "...Y....k....Y.k"
+     "...k....Y....k.k"
+     "...Y....k....Y.k"
+     "kkkkkkkkkkkkkkkk"
+     "YYYYYYYYYYYYYYYk"
+     "kkkkkkkkkkkkkkkk"
+     "............kYk."
+     "............kYk."
+     "............kYk."
+     "............kYk."
+     "...........kqqk."},
+    [TI_TRAMP_R_DOWN] = {16, 16,
+     "................"
+     "................"
+     "................"
+     "................"
+     "kkkkkkkkkkkkkkkk"
+     "ppwwppwwppwwppwk"
+     "PPPPPPPPPPPPPPPk"
+     "kkkkkkkkkkkkkkkk"
+     "kkkkkkkkkkkkkkkk"
+     "YYYYYYYYYYYYYYYk"
+     "kkkkkkkkkkkkkkkk"
+     "............kYk."
+     "............kYk."
+     "............kYk."
+     "............kYk."
+     "...........kqqk."},
 };
 
 /* ---- Ajouts : gland géant, étoiles, Baron Blaireau ------------------------------ */
@@ -1396,3 +2136,337 @@ const art_t fa_boss[3] = {
      ".............kkkkk....kkkkk....."
      "................................"},
 };
+
+/* ---- Ajouts : roquette, plante carnivore ---------------------------------------- */
+const art_t fa_rocket = {16, 10,
+     "..kkk..........."
+     "..kRRkkkkkkkk..."
+     "...kkdDDDDDDdkk."
+     "..kkddDDDDwwkdrk"
+     "kRRkddddddwkkdrk"
+     "kRRkddddddwwwdrk"
+     "..kkddddddddddrk"
+     "...kkdddddddkkk."
+     "..kRRkkkkkkkk..."
+     "..kkk..........."};
+const art_t fa_plant[2] = {
+    {16, 24,
+     "....kkkkkkkk...."
+     "..kkrrrrrrrrkk.."
+     ".krrwrrrrrwrrrk."
+     ".krwwrrrrrrrwrk."
+     "krrrrrrrrrrrrrrk"
+     "kkwkwkwkwkwkwkkk"
+     "kRRRRRRRRRRRRRRk"
+     "kRRRRRRRRRRRRRRk"
+     "kkwkwkwkwkwkwkkk"
+     "krrrrwrrrrrwrrrk"
+     ".krrrrrrrrrrrrk."
+     "..kkkkkkkkkkkk.."
+     ".......kgk......"
+     ".......kgk......"
+     "..kk...kgk...kk."
+     ".kglk..kgk..klgk"
+     "kgllgk.kgk.kgllk"
+     "kgggggkkgkkggggk"
+     ".kGGGGkkgkkGGGk."
+     "..kkkk.kgk.kkkk."
+     ".......kgk......"
+     ".......kGk......"
+     ".......kgk......"
+     ".......kGk......"},
+    {16, 24,
+     "....kkkkkkkk...."
+     "..kkrrrrrrrrkk.."
+     ".krrwrrrrrwrrrk."
+     ".krwwrrrrrrrwrk."
+     "krrrrrrrrrrrrrrk"
+     "krrrrrrrrrrrrrrk"
+     "kkwkwkwkwkwkwkkk"
+     "kwkwkwkwkwkwkwkk"
+     "krrrrrrrrrrrrrrk"
+     "krrrrwrrrrrwrrrk"
+     ".krrrrrrrrrrrrk."
+     "..kkkkkkkkkkkk.."
+     ".......kgk......"
+     ".......kgk......"
+     "..kk...kgk...kk."
+     ".kglk..kgk..klgk"
+     "kgllgk.kgk.kgllk"
+     "kgggggkkgkkggggk"
+     ".kGGGGkkgkkGGGk."
+     "..kkkk.kgk.kkkk."
+     ".......kgk......"
+     ".......kGk......"
+     ".......kgk......"
+     ".......kGk......"},
+};
+
+/* ---- Ajouts : écraseur, chaîne de feu, boule de lave, fantôme, grenouille, orage ---- */
+const art_t fa_crusher[2] = {{24, 24,
+     ".kkkkkkkkkkkkkkkkkkkkkk."
+     "khhhhhhhhhhhhhhhhhhhhhhk"
+     "khssssssssssssssssssssSk"
+     "khssssssssssssssssssssSk"
+     "khssssssssssssssssssssSk"
+     "khssssssssssssssssssssSk"
+     "khssskkkkksssskkkkksssSk"
+     "khssswwwwwsssswwwwwsssSk"
+     "khssswwkkwsssswkkwwsssSk"
+     "khssswwkkwsssswkkwwsssSk"
+     "khssswwkkwsssswkkwwsssSk"
+     "khssssssssssssssssssssSk"
+     "khssssssssssssssssssssSk"
+     "khssssssssssssssssssssSk"
+     "khssssssssssssssssssssSk"
+     "khsssskkkkkkkkkkkkssssSk"
+     "khsssswkwkwkwkwkwkssssSk"
+     "khsssskwkwkwkwkwkwssssSk"
+     "khsssskkkkkkkkkkkkssssSk"
+     "khssssssssssssssssssssSk"
+     "khssssssssssssssssssssSk"
+     "khssssssssssssssssssssSk"
+     "khSSSSSSSSSSSSSSSSSSSSSk"
+     ".kkkkkkkkkkkkkkkkkkkkkk."},
+{24, 24,
+     ".kkkkkkkkkkkkkkkkkkkkkk."
+     "khhhhhhhhhhhhhhhhhhhhhhk"
+     "khssssssssssssssssssssSk"
+     "khssssssssssssssssssssSk"
+     "khssssssssssssssssssssSk"
+     "khssskksssssssssskksssSk"
+     "khssskkkksssssskkkksssSk"
+     "khssswwkkksssskkkwwsssSk"
+     "khssswwkkksssskkkwwsssSk"
+     "khssswwkkwsssswkkwwsssSk"
+     "khssswwkkwsssswkkwwsssSk"
+     "khssssssssssssssssssssSk"
+     "khssssssssssssssssssssSk"
+     "khssssssssssssssssssssSk"
+     "khssssssssssssssssssssSk"
+     "khsssskkkkkkkkkkkkssssSk"
+     "khsssswkwkwkwkwkwkssssSk"
+     "khsssskwkwkwkwkwkwssssSk"
+     "khsssskkkkkkkkkkkkssssSk"
+     "khssssssssssssssssssssSk"
+     "khssssssssssssssssssssSk"
+     "khssssssssssssssssssssSk"
+     "khSSSSSSSSSSSSSSSSSSSSSk"
+     ".kkkkkkkkkkkkkkkkkkkkkk."}};
+const art_t fa_flame[2] = {{8, 8,
+     "..zzzz.."
+     ".zYYYYz."
+     "zYYwwYYz"
+     "zYwwwwYz"
+     "zYwwwwYz"
+     "zYYwwYYz"
+     ".zYYYYz."
+     "..zzzz.."},
+{8, 8,
+     "...zz..."
+     "..zYYz.."
+     ".zYwwYz."
+     "zYwwwwYz"
+     "zYwwwwYz"
+     ".zYwwYz."
+     "..zYYz.."
+     "...zz..."}};
+const art_t fa_lavaball[2] = {{12, 12,
+     "....zzzz...."
+     "..zzYYYYzz.."
+     ".zYYYYYYYYz."
+     ".zYwwYYwwYz."
+     "zYYwkYYwkYYz"
+     "zYYYYYYYYYYz"
+     "zYYYkkkkYYYz"
+     "zYYYYYYYYYYz"
+     ".zYYYYYYYYz."
+     ".zZYYYYYYZz."
+     "..zzZZZZzz.."
+     "....zzzz...."},
+{12, 12,
+     "....YYYY...."
+     "..YYzzzzYY.."
+     ".YzzzzzzzzY."
+     ".YzwwzzwwzY."
+     "YzzwkzzwkzzY"
+     "YzzzzzzzzzzY"
+     "YzzzkkkkzzzY"
+     "YzzzzzzzzzzY"
+     ".YzzzzzzzzY."
+     ".YZzzzzzzZY."
+     "..YYZZZZYY.."
+     "....YYYY...."}};
+const art_t fa_ghost[2] = {{16, 16,
+     "....kkkkkk......"
+     "...kwwwwwwk....."
+     "..kwwwwwwwwk...."
+     ".kwwwwwwwwwwk..."
+     ".kwwkwwwkwwwk..."
+     ".kwwkwwwkwwwk..."
+     ".kwwwwwwwwwwk..."
+     ".kwwwkkkwwwwkk.."
+     ".kwwwwwwwwwwwwk."
+     ".kwwwwwwwwwwwk.."
+     ".kWwwwwwwwwwk..."
+     ".kWWwwwwwwwWk..."
+     ".kWWWwWwwWWWk..."
+     ".kWkWWkWWkWWk..."
+     ".kk.kk.kk.kkk..."
+     "................"},
+{16, 16,
+     "....kkkkkk......"
+     "...kwwwwwwk....."
+     "..kwwwwwwwwk...."
+     ".kwwwwwwwwwwk..."
+     ".kwwwwwwwwwwk..."
+     ".kwkkwwwkkwwk..."
+     ".kkwwkwkwwkwk..."
+     ".kwwwwwwwwwwkk.."
+     ".kwwwwwwwwwwwwk."
+     ".kwwwwwwwwwwwk.."
+     ".kWwwwwwwwwwk..."
+     ".kWWwwwwwwwWk..."
+     ".kWWWwWwwWWWk..."
+     ".kWkWWkWWkWWk..."
+     ".kk.kk.kk.kkk..."
+     "................"}};
+const art_t fa_frog[2] = {{16, 12,
+     "..kkk....kkk...."
+     ".kwkwk..kwkwk..."
+     ".kwwwkkkkwwwk..."
+     "kggggggggggggk.."
+     "kgggggggggggggk."
+     "kgkkkkgggggggk.."
+     "kglllllgggggggk."
+     "kglllllllggggGk."
+     ".kllllllllgGGk.."
+     "kkGGkkkkkGGkkk.."
+     "kGGk.....kGGGk.."
+     "kkkk.....kkkkk.."},
+{16, 12,
+     "..kkk....kkk...."
+     ".kwkwk..kwkwk..."
+     ".kwwwkkkkwwwk..."
+     "kggggggggggggk.."
+     "kgggggggggggggk."
+     "kgkkkkgggggggk.."
+     "kglllllgggggggk."
+     "kglllllllggggGk."
+     ".kllllllllgGGk.."
+     "..kGGk...kGGk..."
+     ".kGGk.....kGGk.."
+     "kkk.........kkk."}};
+const art_t fa_storm[2] = {{24, 16,
+     "......kkkk.............."
+     "....kkDDDDkk..kkkk......"
+     "...kDDDDDDDDkkDDDDk....."
+     "..kDDDDDDDDDDDDDDDDkk..."
+     ".kDDDDDDDDDDDDDDDDDDDk.."
+     ".kDDwwwDDDDDDDwwwDDDDk.."
+     "kDDDwkwDDDDDDDwkwDDDDDk."
+     "kDDDDDDDDDDDDDDDDDDDDDk."
+     "kDDDDDDkkkkkkDDDDDDDDDk."
+     "kdDDDDDDDDDDDDDDDDDDDdk."
+     ".kddDDDDDDDDDDDDDDDddk.."
+     "..kkddddddddddddddkk...."
+     "....kkkkkkkkkkkkkk......"
+     "........................"
+     "........................"
+     "........................"},
+{24, 16,
+     "......kkkk.............."
+     "....kkddddkk..kkkk......"
+     "...kddddddddkkddddk....."
+     "..kddddddddddddddddkk..."
+     ".kdddddddddddddddddddk.."
+     ".kddwwwdddddddwwwddddk.."
+     "kdddwkwdddddddwkwdddddk."
+     "kdddddddddddddddddddddk."
+     "kddddddkkkkkkdddddddddk."
+     "kdddddddddddddddddddddk."
+     ".kdddddddddddddddddddk.."
+     "..kkddddddddddddddkk...."
+     "....kkkkkkkkkkkkkk......"
+     ".....Y.....Y......Y....."
+     "......Y...Y......Y......"
+     "........................"}};
+const art_t fa_bolt = {8, 16,
+     "...YY..."
+     "..YwY..."
+     "..YwY..."
+     ".YwY...."
+     ".YwY...."
+     "YwwYYYY."
+     "YYYYwwY."
+     "...YwY.."
+     "...YwY.."
+     "..YwY..."
+     "..YwY..."
+     ".YwYYY.."
+     ".YYwwY.."
+     "...YwY.."
+     "...YY..."
+     "....Y..."};
+
+/* ---- Océan : poisson (tourné vers la gauche), méduse ---- */
+const art_t fa_fish[2] = {{20, 12,
+     "......kkkk.........."
+     "....kkYYYYkk....kk.."
+     "..kkYYYYYYYYk..kYk.."
+     ".kYYwkYYzYYYYkkYYk.."
+     "kYYYkkYYzYYYYYYYYk.."
+     "kYYYYYYYzYYYYYYYk..."
+     "kzYYYYYYzYYYYYYYYk.."
+     ".kzzYYYYzYYYYkkYYk.."
+     "..kkzzzzzzzzk..kYk.."
+     "....kkzzzzkk....kk.."
+     "......kkkk.........."
+     "...................."},
+{20, 12,
+     "......kkkk.........."
+     "....kkYYYYkk........"
+     "..kkYYYYYYYYk...kk.."
+     ".kYYwkYYzYYYYkkkYk.."
+     "kYYYkkYYzYYYYYYYYk.."
+     "kYYYYYYYzYYYYYYYk..."
+     "kzYYYYYYzYYYYYYYYk.."
+     ".kzzYYYYzYYYYkkkYk.."
+     "..kkzzzzzzzzk...kk.."
+     "....kkzzzzkk........"
+     "......kkkk.........."
+     "...................."}};
+const art_t fa_jelly[2] = {{16, 16,
+     "....kkkkkkkk...."
+     "..kkppppppppkk.."
+     ".kppwwppppppppk."
+     "kppwwppppppppppk"
+     "kpppppppppppppPk"
+     "kPPkPPkPPkPPkPPk"
+     ".k.k.k..k.k.k.k."
+     ".p.p.p..p.p.p.p."
+     "..p.p..p..p.p.p."
+     ".p..p..p.p..p.p."
+     ".p.p...p.p.p..p."
+     "..p.p..p..p.p.p."
+     ".p..p.p..p..p..."
+     "..p...p..p.p...."
+     "..p..p....p....."
+     "................"},
+{16, 16,
+     "................"
+     "....kkkkkkkk...."
+     "..kkppppppppkk.."
+     ".kppwwppppppppk."
+     "kppwwppppppppppk"
+     "kPPkPPkPPkPPkPPk"
+     ".k.k.k..k.k.k.k."
+     "..p.p.p..p.p.p.."
+     "..p.p.p..p.p.p.."
+     "..p.p.p..p.p.p.."
+     "...p.p..p.p.p..."
+     "...p.p..p.p.p..."
+     "...p..p.p..p...."
+     "....p.p..p......"
+     "....p....p......"
+     "................"}};

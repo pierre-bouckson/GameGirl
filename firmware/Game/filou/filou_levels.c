@@ -1,9 +1,13 @@
-/* Filou : les niveaux. 8 mondes de 4 niveaux, le 4e est le repaire du boss.
+/* Filou : les niveaux. 11 mondes de 4 niveaux, le 4e est une tour à gravir jusqu'au boss.
  *
  * Légende des caractères (une case de 16 px chacun) :
  *   #  terre (herbe dessus)      X  pierre        B  brique
  *   ?  bloc gemme  !  bloc bonus (baie / piment)  +  bloc cœur (vie)
  *   M  bloc gland géant          $  brique à gemmes
+ *   U  bloc étoile arc-en-ciel (pareil qu'un '?') : invincible 8 s
+ *   [ ]  bouche d'un tuyau (2 cases)   ( )  la même avec une plante carnivore
+ *   { }  corps du tuyau   V  canon à roquettes   j  trampoline
+ *   c  petit nuage (traversable par-dessous)   f  nuage rose qui se dissipe
  *   =  planche (traversable par-dessous)
  *   o  gemme   &  étoile cachée (3 par niveau)
  *   ^  piquants   J  ressort   T I  colonne (chapiteau, fût)
@@ -17,6 +21,11 @@
  *   s  gelée   h  hérisson   p  oiseau   a  chauve-souris   k  scarabée
  *   Z  Baron Blaireau (boss)
  *   m  plateforme horizontale (3 cases)   n  plateforme verticale
+ *   w  eau (A = une brasse)   u  poisson   G  méduse
+ *   L  pierre qui s'effondre   F  ventilateur   Y y  tapis roulant (droite, gauche)
+ *   N  piques à éclipse   E e  blocs clignotants (violet, bleu)   H  écraseur
+ *   R  chaîne de feu (sur un bloc)   O  boule de lave   g  fantôme   r  grenouille
+ *   z  nuage d'orage
  *
  * Filou saute environ 4 cases de haut (4,5 en courant) et franchit 4 cases
  * de vide en marchant, 6 en courant. Le sol est en lignes 15 à 17 : Filou s'y
@@ -100,10 +109,10 @@ static const chunk_t chunks[] = {
            [11] = "....ooo.........",
            [12] = "....===.........",
            [14] = "..........s....."}},
-    {'g', {[2]  = ".......&........",
-           [4]  = "......ooo.......",
+    {'g', {[5]  = ".......&........",
+           [7]  = "......ooo.......",
            [14] = ".....J.....h...."}},
-    {'h', {[11] = "......?..?......",
+    {'h', {[11] = "......?..U......",
            [14] = "..*...h.....,..."}},
 
     /* ---- tronçons moyens ---- */
@@ -128,14 +137,14 @@ static const chunk_t chunks[] = {
            [12] = "........BBBBB...",
            [13] = "........BBBBB...",
            [14] = "........BBBBB..."}},
-    {'p', {[3]  = "........&.......",
-           [4]  = ".......o.o......",
-           [14] = "..J.............",
+    {'p', {[5]  = "........&.......",
+           [6]  = ".......o.o......",
+           [14] = "....J...........",
            [15] = "#####.....######"}},
-    {'s', {[10] = "..BBBB?BBBB.....",
+    {'s', {[10] = "..BBBBUBBBB.....",
            [14] = "....k....k......"}},
-    {'v', {[8]  = "......&.........",
-           [9]  = ".....o...o......",
+    {'v', {[9]  = "......&.........",
+           [10] = ".....o...o......",
            [15] = "####.....#######"}},
     {'w', {[10] = "......s.........",
            [11] = "...BBB?BB!BBB...",
@@ -174,6 +183,172 @@ static const chunk_t chunks[] = {
            [14] = "....X...X.......",
            [15] = "###.......######"}},
 
+    /* ---- sauts muraux obligatoires ---- */
+    /* cheminée : on y entre par le bas, on grimpe de mur en mur, on passe par-dessus le grand mur */
+    {'Y', {[4]  = ".....X..........",
+           [5]  = ".....X..........", [6]  = ".....X...XX.....",
+           [7]  = ".....X.&.XX.....", [8]  = ".....X.o.XX.....",
+           [9]  = ".....X.o.XX.....", [10] = ".....X...XX.....",
+           [11] = ".....X...XX.....", [12] = ".....X...XX.....",
+           [13] = ".........XX.....",
+           [14] = "..>......XX....."}},
+    /* cheminée au bord d'un grand trou : la planche du haut est le seul passage */
+    {'D', {[3]  = "..........&.....",
+           [4]  = ".X..............", [5]  = ".X..............",
+           [6]  = ".X..............", [7]  = ".X...X==========",
+           [8]  = ".X...X..........", [9]  = ".X...X..........",
+           [10] = ".X...X..........", [11] = ".X...X..........",
+           [12] = ".X...X..........", [13] = ".....X..........",
+           [14] = ".....X..........",
+           [15] = "######.........."}},
+
+    /* ---- sous l'eau (niveaux LF_WATER : tout le vide est de l'eau) ---- */
+    /* banc de poissons, étoile dans un creux de rocher */
+    {'!', {[4]  = "..........XXX...",
+           [5]  = "......u...X&X...",
+           [8]  = "..u.............",
+           [10] = "..........u.....",
+           [12] = "....u...........",
+           [14] = "...*.......*...."}},
+    /* rideau de méduses */
+    {'$', {[4]  = "...G.......G....",
+           [9]  = ".......G........",
+           [12] = "............&...",
+           [13] = "...........XXX..",
+           [14] = "...G...........,"}},
+    /* oursins et crabes au fond, rocher au milieu */
+    {'^', {[9]  = "......&.........",
+           [10] = ".....XXX........",
+           [11] = ".....XXX........",
+           [14] = "..h.......k..h.."}},
+    /* épave : coque de briques, trésor de blocs */
+    {'/', {[7]  = "....BBBBBBBB....",
+           [8]  = "....B......B....",
+           [9]  = "....B.?.&?.B..u.",
+           [10] = "....B......B....",
+           [11] = "....BB....BB....",
+           [14] = "..u............."}},
+    /* colonnes de corail et méduse */
+    {';', {[6]  = "...T........T...",
+           [7]  = "...I........I...", [8] = "...I...G....I...",
+           [9]  = "...I........I...", [10] = "...I...&....I...",
+           [11] = "...I........I...", [12] = "...I........I...",
+           [13] = "...I........I...", [14] = "...I....u...I..."}},
+    /* tunnel étroit entre deux rochers */
+    {'+', {[2]  = "XXXXXXXXXXXXXXXX", [3] = "XXXXXXXXXXXXXXXX",
+           [4]  = "XXXXXXXXXXXXXXXX", [5] = "XXXX......XXXXXX",
+           [6]  = "XX.........u..XX",
+           [9]  = "......XXXX......",
+           [10] = "..&...XXXX....u.",
+           [11] = "XXXXXXXXXXXXX..X", [12] = "XXXXXXXXXXXXX..X",
+           [13] = "XXXXXXXXXXXXX..X"}},
+    /* bassin à traverser à la nage (niveaux à l'air libre) */
+    {'(', {[10] = "..........&.....",
+           [12] = ".........===....",
+           [15] = "#wwwwwwwwwwwwww#", [16] = "#wwwwwwwwwwwwww#",
+           [17] = "################"}},
+    /* mur qu'on ne passe qu'en plongeant dessous */
+    {')', {[0]  = "........XX......", [1] = "........XX......", [2] = "........XX......",
+           [3]  = "........XX......", [4] = "........XX......", [5] = "........XX......",
+           [6]  = "........XX......", [7] = "........XX......", [8] = "........XX......",
+           [9]  = "........XX......", [10] = "........XX......", [11] = "........XX......",
+           [12] = "........XX......", [13] = "........XX......", [14] = "...&....XX......",
+           [15] = "#wwwwwwwwwwwwww#", [16] = "#wwwwwwwwwwwwww#",
+           [17] = "################"}},
+
+    /* ---- obstacles à dynamique propre ---- */
+    /* pont de pierres qui s'effondrent au-dessus d'un grand trou */
+    {'P', {[9]  = "........&.......",
+           [12] = "...LLLLLLLLLL...",
+           [15] = "###..........###"}},
+    /* grenouilles qui bondissent vers Filou */
+    {'X', {[10] = "..........&.....",
+           [12] = ".........===....",
+           [14] = "...r.......r...."}},
+    /* boules de lave qui jaillissent du trou, île au milieu */
+    {'U', {[9]  = "......&.........",
+           [12] = "......XX........",
+           [14] = "....O......O....",
+           [15] = "###...........##"}},
+    /* couloir d'écraseurs : attendre qu'ils tombent, passer quand ils remontent */
+    {'V', {[3]  = "...H....H....H..",
+           [13] = "...........&...."}},
+    /* chaînes de feu qui tournent au ras du sol */
+    {'1', {[11] = "........&.......",
+           [12] = "....R......R...."}},
+    /* piques à éclipse : suivre la vague */
+    {'<', {[11] = "........&.......",
+           [14] = "..NNNNNNNNNNNN.."}},
+    /* tapis roulants : le sol ramène vers le trou, celui du haut aide */
+    {'-', {[9]  = ".........&......",
+           [11] = "....YYYYYY......",
+           [15] = "##..yyyyyyyyyy##",
+           [16] = "##..############", [17] = "##..############"}},
+    /* ventilateurs : le vent porte jusqu'à la corniche au-dessus du grand mur */
+    {'>', {[5]  = "..........&.....",
+           [8]  = "......##########",
+           [9]  = "..............##", [10] = "..............##",
+           [11] = "..............##", [12] = "..............##",
+           [13] = "..............##",
+           [14] = "..FFF.........##"}},
+    /* nuage d'orage qui suit Filou et lâche des éclairs */
+    {'_', {[3]  = "......z.........",
+           [10] = "..........&.....",
+           [12] = "........===....."}},
+    /* blocs clignotants violets et bleus au-dessus du vide */
+    {'|', {[9]  = "........&.......",
+           [12] = "..EEE..eee..EEE.",
+           [15] = "##............##"}},
+    /* fantômes : ils avancent quand on leur tourne le dos */
+    {':', {[6]  = "...g............",
+           [8]  = ".............g..",
+           [9]  = "...........&....",
+           [11] = "..........XXX..."}},
+
+    /* ---- le ciel : chaque niveau a son idée ---- */
+    /* colonnes du temple céleste, de plus en plus hautes */
+    {'4', {[7]  = "...........&....",
+           [10] = "...........T....",
+           [11] = ".......T...I....",
+           [12] = "...T...I...I....",
+           [13] = "...I...I...I....", [14] = "...I...I...I....",
+           [15] = "#..I...I...I...#"}},
+    /* nuée d'oiseaux au-dessus de deux planches */
+    {'5', {[6]  = ".....p.....p....",
+           [8]  = "........&.......",
+           [9]  = "...p............",
+           [11] = "..=====..=====..",
+           [15] = "#..............#"}},
+    /* ressort vers une île de pierre au-dessus du vide */
+    {'6', {[5]  = "........&.......",
+           [7]  = ".......XXXX.....",
+           [8]  = ".......XXXX.....",
+           [14] = "..J.............",
+           [15] = "####.......#####"}},
+    /* chauves-souris sous un plafond de pierre, nuages et nuages roses */
+    {'7', {[3]  = "..XXXXXXXXXXXX..",
+           [4]  = "....a.....a.....",
+           [9]  = "........&.......",
+           [12] = "..ccc..ff..ccc..",
+           [15] = "##.............#"}},
+    /* plateformes qui montent et descendent jusqu'à une île */
+    {'8', {[5]  = "............&...",
+           [7]  = "............XX..",
+           [8]  = ".......n........",
+           [11] = "...n............",
+           [15] = "##............##"}},
+    /* pont bleu : il faut d'abord cogner l'interrupteur */
+    {'9', {[10] = "........&.......",
+           [11] = "..P.............",
+           [15] = "####bbbbbbbbbb##",
+           [16] = "####..........##", [17] = "####..........##"}},
+    /* îlots et oiseau */
+    {'Q', {[8]  = "........&.......",
+           [10] = "..........p.....",
+           [12] = "....###...###...",
+           [13] = "....###...###...",
+           [15] = "#..............#"}},
+
     /* ---- îles du ciel ---- */
     {'0', {[7]  = "...........&....",
            [9]  = "..........o.o...",
@@ -191,17 +366,100 @@ static const chunk_t chunks[] = {
            [15] = "##.............#"}},
 };
 
+/* ---- l'usine : canons, roquettes, tuyaux et plantes carnivores ---- */
+static const chunk_t chunks_factory[] = {
+    /* canon au sol et tuyau à plante */
+    {'A', {[8]  = ".........&......",
+           [12] = "........()......",
+           [13] = "........{}......",
+           [14] = "..V.....{}...s.."}},
+    /* tour à canon au bord d'un trou */
+    {'B', {[10] = ".....o&o........",
+           [11] = "...........V....",
+           [12] = "...........X....",
+           [13] = "...........X....",
+           [14] = "....k......X....",
+           [15] = "#####...########"}},
+    /* tuyaux de plus en plus hauts */
+    {'C', {[8]  = "............&...",
+           [10] = "...........()...",
+           [11] = "...........{}...",
+           [12] = "......()...{}...",
+           [13] = "......{}...{}...",
+           [14] = "..[]..{}...{}..."}},
+    /* deux canons hauts et des blocs */
+    {'G', {[8]  = ".....&..........",
+           [11] = "....?!?.........",
+           [13] = ".V...........V..",
+           [14] = ".X...........X.."}},
+    /* allée de roquettes au ras du sol */
+    {'H', {[9]  = "......&.........",
+           [11] = ".....===........",
+           [14] = "..V.........V..."}},
+    /* tuyau à plante au bord d'un trou */
+    {'L', {[7]  = "...........&....",
+           [11] = "..........()....",
+           [12] = "..........{}....",
+           [13] = "..........{}....",
+           [14] = "..h.......{}....",
+           [15] = "####....########"}},
+
+    /* ---- les bonbons : trampolines et petits nuages ---- */
+    /* grande toile au sol, puis une toile en l'air vers les nuages */
+    {'I', {[4]  = "............&...",
+           [6]  = "...........ccc..",
+           [10] = ".......jjjj.....",
+           [14] = ".jjjj...........",
+           [15] = "################"}},
+    /* pont de nuages roses fragiles au-dessus du vide */
+    {'J', {[10] = "..........&.....",
+           [12] = "...ffffffffff...",
+           [15] = "###...........##"}},
+    /* escalier de toiles au-dessus du vide : de toile en toile */
+    {'M', {[4]  = "............&...",
+           [6]  = "...........jjj..",
+           [10] = "......jjj.......",
+           [14] = ".jjj............",
+           [15] = "#..............#"}},
+    /* nuages en marches, avec un tuyau à plante */
+    {'N', {[9]  = "...&............",
+           [11] = "..ccc.....ccc...",
+           [12] = "......()........",
+           [13] = "......{}........",
+           [14] = "....s.{}....k..."}},
+    /* trampolines par-dessus les piquants */
+    {'O', {[8]  = ".......&........",
+           [14] = ".jjjj.^^^^.jjjj."}},
+    /* tour de nuages fragiles */
+    {'R', {[4]  = "........&.......",
+           [6]  = ".......ff.......",
+           [8]  = "....ff..........",
+           [10] = ".......ff.......",
+           [12] = "....ff..........",
+           [14] = "..........h....."}},
+    /* trampoline sur un bloc, planche tout en haut */
+    {'T', {[6]  = "..........&.....",
+           [8]  = ".........====...",
+           [12] = ".jjj............",
+           [13] = ".XXX............",
+           [14] = ".XXX............",
+           [15] = "####.....#######"}},
+};
+
 static const chunk_t *find_chunk(char id)
 {
     for (unsigned i = 0; i < sizeof chunks / sizeof chunks[0]; i++)
         if (chunks[i].id == id)
             return &chunks[i];
+    for (unsigned i = 0; i < sizeof chunks_factory / sizeof chunks_factory[0]; i++)
+        if (chunks_factory[i].id == id)
+            return &chunks_factory[i];
     return NULL;
 }
 
 const char *const fl_world_names[FL_NB_WORLDS] = {
     "LA PRAIRIE", "LA FORET", "LA GROTTE", "LE DESERT",
-    "LA BANQUISE", "LE CIEL", "LE VOLCAN", "LA NUIT",
+    "LA BANQUISE", "LE CIEL", "LE VOLCAN", "L'USINE", "LES BONBONS", "L'OCEAN", "LA NUIT",
 };
 
 #define CH(name, theme, flags, time, seq) {name, theme, flags, time, seq, {0}}
@@ -220,7 +478,7 @@ const level_t fl_levels[FL_NB_LEVELS] = {
         "..............................................................................................................................................................................................",
         ".........................................o&...................................................................................................................................................",
         "........................................o..o....................................................................p....................oo&......................................................",
-        ".............?...!...?................................T.........BB!B$B.........................X..X..............................ooo......................?..?..?.............X...............",
+        ".............?...!...?................................T.........BB!B$B.........................X..X..............................ooo......................?..U..?.............X...............",
         "............................................T.........I.......................................XX..XX.................................===.....................................XX...............",
         "..................................T.........I.........I......................................XXX..XXX...........................===.........................................XXX...............",
         "...@.....>...,.....*......s.......I...s.....I.....s...I............s...........,....s.s.....XXXX..XXXX.......C.......h.........................s.............s....s........XXXX......*D.......",
@@ -240,7 +498,7 @@ const level_t fl_levels[FL_NB_LEVELS] = {
         ".....................................................................................................B$B..................................................................===.................",
         ".................................................o.o.&.......................................................................p...........p..........................ooo.......................",
         "......................ooo.......................................................&...................................................................................===.......................",
-        "...........!............................#####................................m................?.?.?............................................T..............ooo.............................",
+        "...........!............................#####................................m................?.U.?............................................T..............ooo.............................",
         "........................................#####.......................m.................................................................T........I..............===.............................",
         "...................######.........###...#####.................................................................................T.......I........I..............................................",
         "..@......*....k....######..s......###...#####....J.....p.......s...........................C......k.......h........k..........I.......I...s....I........s.................k...........*D......",
@@ -248,13 +506,13 @@ const level_t fl_levels[FL_NB_LEVELS] = {
         "##################################################...#############.................##############################################...##########################################################",
         "##################################################...#############.................##############################################...##########################################################",
     }},
-    CH("LE VERGER", TH_MEADOW, 0, 300, "Sad*hbKfce*nEWo*"),
-    CH("LE TERRIER DU BARON", TH_MEADOW, 0, 240, "Sab*Ke*f*ZF"),
+    CH("LE VERGER", TH_MEADOW, 0, 300, "Sad*X(hbKfce*nEWo*"),
+    CH("LE TERRIER DU BARON", TH_MEADOW, LF_VERT, 240, "Sab*Kca*f*ZF"),
     /* ---- monde 2 : la forêt ---- */
-    CH("LE SOUS-BOIS", TH_FOREST, 0, 300, "Shacd*Kyf*jm*E"),
-    CH("LES RONCES", TH_FOREST, 0, 300, "Saqbkv*x*snEWo*"),
-    CH("LA CLAIRIERE", TH_FOREST, 0, 300, "Sfk*cKi*wlg*E"),
-    CH("LE CHENE DU BARON", TH_FOREST, 0, 240, "Shd*Kf*m*ZF"),
+    CH("LE SOUS-BOIS", TH_FOREST, 0, 300, "Sha)Pcd*Kyf*jm*E"),
+    CH("LES RONCES", TH_FOREST, 0, 300, "SaqXbkYv*x*snEWo*"),
+    CH("LA CLAIRIERE", TH_FOREST, 0, 300, "Sf:k*cKiY*wlg*E"),
+    CH("LE CHENE DU BARON", TH_FOREST, LF_VERT, 240, "Sbl*aKh*mc*ZF"),
     /* ---- monde 3 : la grotte ---- */
     {"LA GROTTE", TH_CAVE, 0, 300, NULL, {
         "##############################################################################################################################################################################################",
@@ -268,7 +526,7 @@ const level_t fl_levels[FL_NB_LEVELS] = {
         ".................................................................####################.........................................................................................................",
         ".................................................................####################.........................................o&o.......ooo&..................................................",
         ".................................................................BBB$BBBB!BBBBBBBB............................................................................................................",
-        "..........?!?...............................................................................................................................................?..?..?.............X.............",
+        "..........?!?...............................................................................................................................................?..U..?.............X.............",
         "...........................................XXX...............................................................T...............n....n....n....n..................................XX.............",
         "......................................XX........XX.................ooo&oooo..........................T.......I................................................................XXX.............",
         "..@......,...........h..............................s...............s.......k.....s........C.........I.......I.....h.....................................s.....k.............XXXX.....*D......",
@@ -276,9 +534,9 @@ const level_t fl_levels[FL_NB_LEVELS] = {
         "####################################%%%%%%%%%%%%%%#############################################################%%%##########%%%%%%%%%%%%%%%%%%%%%%############################################",
         "####################################%%%%%%%%%%%%%%#############################################################%%%##########%%%%%%%%%%%%%%%%%%%%%%############################################",
     }},
-    CH("LES CRISTAUX", TH_CAVE, LF_CEIL, 300, "Slsabd*Kr*we*E"),
-    CH("LE LAC DE LAVE", TH_CAVE, LF_CEIL | LF_LAVA, 300, "Sjz*lKri*snEWo*"),
-    CH("LA FOSSE DU BARON", TH_CAVE, LF_CEIL | LF_LAVA, 240, "Sl*jKz*e*ZF"),
+    CH("LES CRISTAUX", TH_CAVE, LF_CEIL, 300, "SlsVabd*DKr*we*E"),
+    CH("LE LAC DE LAVE", TH_CAVE, LF_CEIL | LF_LAVA, 300, "SjUz*lKri*snEWo*"),
+    CH("LA FOSSE DU BARON", TH_CAVE, LF_VERT, 240, "San*bKi*ah*ZF"),
     /* ---- monde 4 : le désert ---- */
     {"LES DUNES", TH_DESERT, 0, 300, NULL, {
         "..............................................................................................................................................................................................",
@@ -292,7 +550,7 @@ const level_t fl_levels[FL_NB_LEVELS] = {
         "...................................................oo&........................................................................................................................................",
         "........................................................................B$B!B..............................p....................................................p.............................",
         "..................................................................................................................................oo&.........................................................",
-        ".........?..!..?.....................................................................................................................T.....................?..?..?..........X.................",
+        ".........?..!..?.....................................................................................................................T.....................?..U..?..........X.................",
         "........................................T.........######..........####.........XX.###...............n............................T...I......T..............................XX.................",
         "........................................I.........######..........####....s.......###........................................T...I...I......I.............................XXX.................",
         "..@....>.............^^...h.......k.....I...^^^...######.h....J...####^^^^^^^^^^^^###..s...C.....................k...........I...I...I..h...I...k........h.....^^^.......XXXX.........*D......",
@@ -320,24 +578,40 @@ const level_t fl_levels[FL_NB_LEVELS] = {
         "############........................####..............####################....##############################################..........................########################################",
         "############........................####..............####################....##############################################..........................########################################",
     }},
-    CH("LE MIRAGE", TH_DESERT, 0, 300, "Sqcv*Kxp*jeg*E"),
-    CH("LA PYRAMIDE DU BARON", TH_DESERT, 0, 240, "Scq*Kp*v*ZF"),
+    CH("LE MIRAGE", TH_DESERT, 0, 300, "Sq<cv*KYxp*jeg*E"),
+    CH("LA PYRAMIDE DU BARON", TH_DESERT, LF_VERT, 240, "Sae*bKj*cm*ZF"),
     /* ---- monde 5 : la banquise ---- */
-    CH("LA BANQUISE", TH_SNOW, LF_ICE, 300, "Sahb*Kd*fce*E"),
-    CH("LES SAPINS", TH_SNOW, LF_ICE, 300, "Sk*cjKi*svnEWo*"),
-    CH("LA TEMPETE", TH_SNOW, LF_ICE, 300, "Syqx*Kr*wtg*E"),
-    CH("L'IGLOO DU BARON", TH_SNOW, LF_ICE, 240, "Sb*hKe*d*ZF"),
+    CH("LA BANQUISE", TH_SNOW, LF_ICE, 300, "Sah(Pb*Kd*fce*E"),
+    CH("LES SAPINS", TH_SNOW, LF_ICE, 300, "Sk*c:jKDi*svnEWo*"),
+    CH("LA TEMPETE", TH_SNOW, LF_ICE, 300, "Sy_qx*Kr*wtg*E"),
+    CH("L'IGLOO DU BARON", TH_SNOW, LF_ICE | LF_VERT, 240, "Sbf*aKl*hn*ZF"),
     /* ---- monde 6 : le ciel ---- */
-    CH("LES NUAGES", TH_SKY, 0, 300, "S3*f0K2i*30*E"),
-    CH("LE VENT", TH_SKY, 0, 300, "S02p*K3*r0*gE"),
-    CH("L'ARC-EN-CIEL", TH_SKY, 0, 300, "Sf30*K2i*rnEWo*"),
-    CH("LA TOUR DU BARON", TH_SKY, 0, 240, "S0*3K2*3*ZF"),
+    CH("LES NUAGES", TH_SKY, 0, 300, "SQ4*_5K0*8*3E"),
+    CH("LE VENT", TH_SKY, 0, 300, "S5p*>K7*2gQ*E"),
+    CH("L'ARC-EN-CIEL", TH_SKY, 0, 300, "S9*|6KY*8rnEWo*"),
+    CH("LA TOUR DU BARON", TH_SKY, LF_VERT, 240, "Sfc*gKj*fm*ZF"),
     /* ---- monde 7 : le volcan ---- */
-    CH("LES CENDRES", TH_VOLCANO, LF_LAVA, 300, "Sjaz*Kbq*eg*E"),
-    CH("LA COULEE", TH_VOLCANO, LF_LAVA, 300, "Szqx*Kr*ju*E"),
-    CH("LE CRATERE", TH_VOLCANO, LF_LAVA, 300, "Si*jzKwx*snEWo*"),
-    CH("LA FORGE DU BARON", TH_VOLCANO, LF_LAVA, 240, "Sj*z*Kqx*ZF"),
-    /* ---- monde 8 : la nuit ---- */
+    CH("LES CENDRES", TH_VOLCANO, LF_LAVA, 300, "SjaUz*Kbq*eg*E"),
+    CH("LA COULEE", TH_VOLCANO, LF_LAVA, 300, "Sz1qx*KYr*ju*E"),
+    CH("LE CRATERE", TH_VOLCANO, LF_LAVA, 300, "Si*jVzKwx*snEWo*"),
+    CH("LA FORGE DU BARON", TH_VOLCANO, LF_VERT, 240, "Sni*aKj*ih*ZF"),
+    /* ---- monde 8 : l'usine ---- */
+    CH("LES TUYAUX", TH_FACTORY, 0, 300, "Sa-C)b*KhL*cA*E"),
+    CH("LES CANONS", TH_FACTORY, 0, 300, "SAk*<GKDH*jB*E"),
+    CH("LA CHAINE", TH_FACTORY, LF_LAVA, 300, "SC*-wLKB*>GHnEWo*"),
+    CH("LA FONDERIE DU BARON", TH_FACTORY, LF_VERT, 240, "Sjm*aKk*ej*ZF"),
+    /* ---- monde 9 : les bonbons ---- */
+    CH("LES GUIMAUVES", TH_CANDY, 0, 300, "SI*a(|NKJ*hM*E"),
+    CH("LES SUCRES D'ORGE", TH_CANDY, 0, 300, "SO*kPRKT*>N*E"),
+    CH("LE NUAGE ROSE", TH_CANDY, 0, 300, "SM*J|KYR*IOnEWo*"),
+    CH("LE GATEAU DU BARON", TH_CANDY, LF_VERT, 240, "Sgf*hKg*kg*ZF"),
+    /* ---- monde 10 : la nuit ---- */
+    /* ---- l'océan : tout sous l'eau, A = une brasse ---- */
+    CH("LE RECIF", TH_WATER, LF_WATER, 300, "S;!*K^*$/*E"),
+    CH("L'EPAVE", TH_WATER, LF_WATER, 300, "S/$*K;*!^*E"),
+    CH("LES ABYSSES", TH_WATER, LF_WATER | LF_CEIL, 300, "S$^*K!*;+nEWo*"),
+    CH("LE PALAIS DU BARON", TH_WATER, LF_WATER | LF_VERT, 300, "Sbl*aKf*cm*ZF"),
+
     {"LE FORT DE LA NUIT", TH_NIGHT, LF_LAVA, 360, NULL, {
         "...........................................................................................................................................................................................................................",
         "...........................................................................................................................................................................................................................",
@@ -358,9 +632,9 @@ const level_t fl_levels[FL_NB_LEVELS] = {
         "###################################%%%%%%%%%%%%%%%%%%###########################################%%%%%%%%%%%%%%%%%%%%#####################################%%%%%%%%%%%%%%%%%%%%%%%###########################################",
         "###################################%%%%%%%%%%%%%%%%%%###########################################%%%%%%%%%%%%%%%%%%%%#####################################%%%%%%%%%%%%%%%%%%%%%%%###########################################",
     }},
-    CH("LES REMPARTS", TH_NIGHT, LF_LAVA, 300, "Sk*qzKu*rxj*E"),
-    CH("LE DONJON", TH_NIGHT, LF_CEIL | LF_LAVA, 300, "Ssz*lKt*qr*nEWo"),
-    CH("LE BARON BLAIREAU", TH_NIGHT, LF_LAVA, 300, "Sq*zKj*x*ZF"),
+    CH("LES REMPARTS", TH_NIGHT, LF_LAVA, 300, "Sk*:qzKDu*r1xj*E"),
+    CH("LE DONJON", TH_NIGHT, LF_CEIL | LF_LAVA, 300, "Ss_z*lKYt*q<r*nEWo"),
+    CH("LE BARON BLAIREAU", TH_NIGHT, LF_VERT, 300, "Sln*iKk*hj*ZF"),
 };
 
 /* Copie une ligne de tronçon (ou la ligne par défaut) dans la carte */
@@ -376,11 +650,20 @@ static void put_row(char *dst, const char *src, int row)
         memset(dst, row >= 15 ? '#' : '.', CW);
 }
 
-int fl_build_level(int level, char map[FL_MAP_H][FL_MAP_W_MAX])
+/* Case (r, c) d'une carte de largeur w */
+#define AT(r, c) map[(r) * w + (c)]
+
+static int build_vertical(const level_t *lv, char *map, int *h);
+
+int fl_build_level(int level, char *map, int *h)
 {
     const level_t *lv = &fl_levels[level];
     int w = 0;
 
+    if (lv->flags & LF_VERT)
+        return build_vertical(lv, map, h);
+
+    *h = FL_MAP_H;
     if (!lv->chunks)
     {
         while (lv->rows[0][w] && w < FL_MAP_W_MAX)
@@ -389,12 +672,18 @@ int fl_build_level(int level, char map[FL_MAP_H][FL_MAP_W_MAX])
         {
             int n = (int)strlen(lv->rows[r]);
             for (int c = 0; c < w; c++)
-                map[r][c] = c < n ? lv->rows[r][c] : '.';
+                AT(r, c) = c < n ? lv->rows[r][c] : '.';
         }
         return w;
     }
 
-    for (const char *s = lv->chunks; *s && w + CW <= FL_MAP_W_MAX; s++)
+    /* largeur d'abord : la carte est rangée ligne après ligne */
+    for (const char *s = lv->chunks; *s; s++)
+        if (*s != '*' && find_chunk(*s) && w + CW <= FL_MAP_W_MAX)
+            w += CW;
+
+    int x = 0;
+    for (const char *s = lv->chunks; *s && x < w; s++)
     {
         if (*s == '*')
             continue;
@@ -407,25 +696,169 @@ int fl_build_level(int level, char map[FL_MAP_H][FL_MAP_W_MAX])
             const char *src = ch->rows[r];
             if (!src && r > 15)
                 src = ch->rows[15];   /* trou : la ligne 15 vaut pour 16 et 17 */
-            put_row(&map[r][w], src, r);
+            put_row(&AT(r, x), src, r);
             if (!star)
-                for (int c = w; c < w + CW; c++)
-                    if (map[r][c] == '&')
-                        map[r][c] = 'o';
+                for (int c = x; c < x + CW; c++)
+                    if (AT(r, c) == '&')
+                        AT(r, c) = 'o';
         }
-        w += CW;
+        x += CW;
     }
 
     for (int c = 0; c < w; c++)
     {
         if (lv->flags & LF_CEIL)
             for (int r = 0; r < 2; r++)
-                if (map[r][c] == '.')
-                    map[r][c] = '#';
+                if (AT(r, c) == '.')
+                    AT(r, c) = '#';
         if (lv->flags & LF_LAVA)
             for (int r = 15; r < FL_MAP_H; r++)
-                if (map[r][c] == '.')
-                    map[r][c] = r == 15 ? '~' : '%';
+                if (AT(r, c) == '.')
+                    AT(r, c) = r == 15 ? '~' : '%';
+    }
+    return w;
+}
+
+/* ---- Niveaux verticaux ------------------------------------------------------------------
+ * Étages de 15 colonnes sur VH lignes, empilés de bas en haut dans l'ordre de la suite
+ * (le premier est en bas). Les colonnes 0 et 14 sont des murs de pierre, ajoutés si l'étage
+ * les laisse vides. Filou y monte de 4 cases au plus d'une marche à l'autre. */
+#define VH 8
+
+typedef struct {
+    char id;
+    const char *rows[VH];   /* de haut en bas, 15 caractères */
+} vchunk_t;
+
+static const vchunk_t vchunks[] = {
+    /* départ, deux paliers */
+    {'S', {[1] = ".......===.....",
+           [4] = "..===.....===..",
+           [6] = "..@......>.....",
+           [7] = "###############"}},
+    /* marches de pierre en zigzag */
+    {'a', {[0] = "..........&....",
+           [1] = ".........XXX...",
+           [4] = "...XXX.........",
+           [7] = ".......===....."}},
+    /* planches alternées */
+    {'b', {[1] = "..====.........",
+           [3] = "........o&o....",
+           [4] = "........====...",
+           [7] = "...====........"}},
+    /* plateforme qui monte et descend */
+    {'c', {[0] = "......&........",
+           [1] = ".....XXX.......",
+           [4] = "..........n....",
+           [7] = "......===......"}},
+    /* ressort, gelée en haut */
+    {'e', {[0] = "........s..&...",
+           [1] = ".....XXXXXX....",
+           [6] = "..J............",
+           [7] = ".XXXX....===..."}},
+    /* nuages et chauve-souris */
+    {'f', {[0] = ".....a.........",
+           [1] = "..ccc......&...",
+           [4] = ".........ccc...",
+           [7] = ".....ccc......."}},
+    /* toiles : de l'une à l'autre */
+    {'g', {[1] = "........jjj....",
+           [3] = "...&...........",
+           [5] = "..jjj..........",
+           [7] = ".........===..."}},
+    /* pierres qui s'effondrent */
+    {'h', {[1] = "...LLL.........",
+           [3] = ".........&.....",
+           [4] = "........LLL....",
+           [7] = "...===........."}},
+    /* chaîne de feu entre deux planches */
+    {'i', {[1] = "..XXX.....XXX..",
+           [2] = ".......&.......",
+           [4] = ".====..R..====.",
+           [7] = "..===.....===.."}},
+    /* ventilateur qui monte d'un étage */
+    {'j', {[0] = ".......&.......",
+           [1] = "......XXX......",
+           [7] = "..FF..........."}},
+    /* blocs clignotants */
+    {'k', {[0] = ".....&.........",
+           [1] = "....eee........",
+           [4] = "........EEE....",
+           [7] = "...EEE........."}},
+    /* fantôme au-dessus des planches */
+    {'l', {[0] = "..g.......&....",
+           [1] = "........====...",
+           [4] = "...====........",
+           [7] = ".......===....."}},
+    /* plateforme qui va et vient */
+    {'m', {[0] = "..&............",
+           [1] = "..XX...........",
+           [4] = "......m........",
+           [7] = "......===......"}},
+    /* chauve-souris et pierres */
+    {'n', {[0] = ".......a....&..",
+           [1] = "...XXX....XXX..",
+           [4] = "......XXX......",
+           [7] = "..===.....===.."}},
+    /* lanterne */
+    {'K', {[2] = "..===.....===..",
+           [3] = "......ooo......",
+           [4] = "......C........",
+           [5] = "...=========..."}},
+    /* arène du boss (bas) */
+    {'Z', {[1] = "..===.===......",
+           [4] = ".....===.......",
+           [6] = "...Z...........",
+           [7] = "X=============X"}},
+    /* arène du boss (haut) : grille jusqu'au plafond, portail derrière */
+    {'F', {[0] = "XXXXXXXXXXXXXXX",
+           [1] = "..........W....",
+           [2] = "..........W....",
+           [3] = "..........W....",
+           [4] = "..........W..D.",
+           [5] = ".........XXXXXX"}},
+};
+
+static const vchunk_t *find_vchunk(char id)
+{
+    for (unsigned i = 0; i < sizeof vchunks / sizeof vchunks[0]; i++)
+        if (vchunks[i].id == id)
+            return &vchunks[i];
+    return 0;
+}
+
+static int build_vertical(const level_t *lv, char *map, int *h)
+{
+    int w = FL_VERT_W, n = 0;
+    for (const char *s = lv->chunks; *s; s++)
+        if (*s != '*' && find_vchunk(*s) && (n + 1) * VH * w <= FL_MAP_CELLS)
+            n++;
+    *h = n * VH;
+    int k = 0;
+    for (const char *s = lv->chunks; *s && k < n; s++)
+    {
+        if (*s == '*')
+            continue;
+        const vchunk_t *ch = find_vchunk(*s);
+        if (!ch)
+            continue;
+        int star = s[1] == '*';
+        int top = (n - 1 - k) * VH;   /* le premier étage est en bas */
+        for (int r = 0; r < VH; r++)
+        {
+            const char *src = ch->rows[r];
+            int len = src ? (int)strlen(src) : 0;
+            for (int c = 0; c < w; c++)
+            {
+                char v = c < len ? src[c] : '.';
+                if (v == '&' && !star)
+                    v = 'o';
+                if ((c == 0 || c == w - 1) && v == '.')
+                    v = 'X';
+                AT(top + r, c) = v;
+            }
+        }
+        k++;
     }
     return w;
 }

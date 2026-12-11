@@ -30,10 +30,12 @@ static int cur_theme = -1;
 
 static const uint16_t sky_top[TH_NB] = {
     RGB565(92, 170, 250), RGB565(16, 10, 30), RGB565(110, 64, 150), RGB565(8, 10, 36),
-    RGB565(26, 64, 46), RGB565(110, 160, 226), RGB565(60, 136, 250), RGB565(30, 8, 14)};
+    RGB565(26, 64, 46), RGB565(110, 160, 226), RGB565(60, 136, 250), RGB565(30, 8, 14),
+    RGB565(58, 36, 72), RGB565(150, 196, 255), RGB565(70, 170, 220)};
 static const uint16_t sky_bottom[TH_NB] = {
     RGB565(206, 238, 255), RGB565(52, 34, 78), RGB565(255, 182, 110), RGB565(44, 42, 104),
-    RGB565(150, 204, 140), RGB565(232, 242, 255), RGB565(255, 214, 236), RGB565(196, 72, 40)};
+    RGB565(150, 204, 140), RGB565(232, 242, 255), RGB565(255, 214, 236), RGB565(196, 72, 40),
+    RGB565(255, 150, 90), RGB565(255, 214, 240), RGB565(10, 36, 90)};
 
 void fd_level_init(int theme)
 {
@@ -372,6 +374,153 @@ void fd_background(int theme, float cam_x, uint32_t steps)
             }
             break;
         }
+        case TH_FACTORY:
+        {
+            /* soleil couchant voilé */
+            int sx = (int)(180 - cam_x * 0.03f);
+            sx = ((sx % 420) + 420) % 420 - 90;
+            gfx_disc(sx, 150, 30, RGB565(255, 190, 110));
+            gfx_disc(sx, 150, 24, RGB565(255, 220, 150));
+            /* cheminées et leur fumée, derrière les ateliers */
+            for (int i = -1; i < 4; i++)
+            {
+                float base = floorf(cam_x * 0.2f / 90.0f) + i;
+                uint32_t h = hash((uint32_t)(int)base * 3 + 1);
+                int x = (int)(base * 90 + 30 + h % 30 - cam_x * 0.2f);
+                int top = 96 + (int)(h % 40);
+                gfx_fill(x - 4, top, 9, GFX_H - top, RGB565(74, 42, 60));
+                gfx_fill(x - 5, top, 11, 4, RGB565(110, 60, 70));
+                gfx_fill(x - 4, top + 8, 9, 3, RGB565(200, 70, 60));
+                for (int k = 0; k < 4; k++)
+                {
+                    int t = (int)((steps / 2 + k * 30 + h % 30) % 120);
+                    gfx_disc(x + t / 5 + (int)(3 * sinf((t + k * 40) * 0.08f)), top - 6 - t / 2, 4 + t / 16,
+                             RGB565(150, 110, 120));
+                }
+            }
+            for (int x = 0; x < GFX_W; x++)
+            {
+                /* ateliers aux toits en dents de scie */
+                int wx = (int)(x + cam_x * 0.2f);
+                int block = wx >= 0 ? wx / 64 : (wx - 63) / 64;
+                int in = wx - block * 64;
+                int base = 176 + (int)(hash((uint32_t)block * 5 + 2) % 30);
+                int top = base - (in % 16) / 2;
+                column(x, top, RGB565(90, 50, 72), RGB565(130, 74, 96));
+                /* fenêtres allumées */
+                if ((in % 16) >= 6 && (in % 16) < 10 && (hash((uint32_t)block * 11 + (uint32_t)(in / 16)) & 1))
+                    gfx_fill(x, base + 14, 1, 6, RGB565(255, 200, 100));
+                /* poutrelles proches */
+                float wz = x + cam_x * 0.45f;
+                int h2 = 246 + (int)(10 * sinf(wz * 0.02f) + 5 * sinf(wz * 0.07f));
+                column(x, h2, RGB565(50, 34, 48), RGB565(84, 58, 74));
+                int gz = ((int)wz) % 48;
+                if (gz < 0) gz += 48;
+                if (gz < 3)
+                    for (int y = h2 - 34; y < h2; y++)
+                        gfx_fb[y][x] = RGB565(60, 40, 56);
+            }
+            break;
+        }
+        case TH_CANDY:
+        {
+            /* petits nuages qui passent */
+            for (int i = 0; i < 5; i++)
+            {
+                int span = GFX_W + 120;
+                int cx = (int)(i * 103 + 20 - cam_x * 0.1f - steps * 0.06f);
+                cx = ((cx % span) + span) % span - 60;
+                int cy = 56 + (int)(hash(i + 3) % 60);
+                cloud(cx, cy, 5 + (int)(hash(i + 13) % 3), RGB565(255, 255, 255), RGB565(246, 214, 240));
+            }
+            for (int x = 0; x < GFX_W; x++)
+            {
+                /* collines rayées comme des sucres d'orge */
+                float wx = x + cam_x * 0.2f;
+                int h1 = 186 + (int)(24 * sinf(wx * 0.014f) + 10 * sinf(wx * 0.037f + 0.8f));
+                if (h1 < FL_HUD_H) h1 = FL_HUD_H;
+                int iw = (int)wx;
+                for (int y = h1; y < GFX_H; y++)
+                    gfx_fb[y][x] = y < h1 + 2 ? RGB565(255, 250, 252)
+                                 : (((iw + y) / 9) & 1) ? RGB565(255, 176, 214) : RGB565(255, 232, 244);
+                float wz = x + cam_x * 0.45f;
+                int h2 = 248 + (int)(10 * sinf(wz * 0.022f + 1.0f) + 5 * sinf(wz * 0.06f));
+                column(x, h2, RGB565(140, 222, 190), RGB565(200, 255, 230));
+            }
+            /* sucettes sur la colline proche */
+            for (int i = -1; i < 5; i++)
+            {
+                float base = floorf(cam_x * 0.45f / 72.0f) + i;
+                uint32_t h = hash((uint32_t)(int)base + 41);
+                if (h % 3 == 0)
+                    continue;
+                int wx = (int)(base * 72 + h % 36);
+                int x = (int)(wx - cam_x * 0.45f);
+                int h2 = 248 + (int)(10 * sinf(wx * 0.022f + 1.0f) + 5 * sinf(wx * 0.06f));
+                int top = h2 - 34 - (int)(h % 12);
+                gfx_fill(x - 1, top, 3, h2 - top, RGB565(255, 255, 255));
+                static const uint16_t swirl[3][2] = {
+                    {RGB565(255, 80, 140), RGB565(255, 200, 220)},
+                    {RGB565(120, 200, 255), RGB565(230, 246, 255)},
+                    {RGB565(255, 190, 60), RGB565(255, 240, 180)}};
+                const uint16_t *sc = swirl[(h >> 4) % 3];
+                for (int r = 11; r > 0; r -= 3)
+                    gfx_disc(x, top - 8, r, ((r / 3) & 1) ? sc[0] : sc[1]);
+            }
+            break;
+        }
+        case TH_WATER:
+        {
+            /* rayons de lumière qui descendent de la surface */
+            for (int i = 0; i < 6; i++)
+            {
+                int bx = (int)(i * 53 - cam_x * 0.08f + 10 * sinf(steps * 0.01f + i));
+                bx = ((bx % 320) + 320) % 320 - 40;
+                for (int y = FL_HUD_H; y < GFX_H; y += 2)
+                {
+                    int x0 = bx + (y - FL_HUD_H) / 3;
+                    gfx_fill_blend(x0, y, 14 + (i & 1) * 8, 2, RGB565(200, 240, 255), 4);
+                }
+            }
+            for (int x = 0; x < GFX_W; x++)
+            {
+                /* rochers lointains, puis récif proche */
+                float wx = x + cam_x * 0.2f;
+                int h1 = 200 + (int)(26 * sinf(wx * 0.012f) + 12 * sinf(wx * 0.041f + 0.5f));
+                column(x, h1, RGB565(30, 76, 120), RGB565(22, 60, 100));
+                float wz = x + cam_x * 0.45f;
+                int h2 = 256 + (int)(12 * sinf(wz * 0.02f + 1.3f) + 6 * sinf(wz * 0.07f));
+                column(x, h2, RGB565(40, 96, 110), RGB565(26, 70, 86));
+            }
+            /* algues qui ondulent sur le récif proche */
+            for (int i = -1; i < 9; i++)
+            {
+                float base = floorf(cam_x * 0.45f / 30.0f) + i;
+                uint32_t h = hash((uint32_t)(int)base + 77);
+                if (h % 3 == 0)
+                    continue;
+                int wx = (int)(base * 30 + h % 20);
+                int x = (int)(wx - cam_x * 0.45f);
+                int h2 = 256 + (int)(12 * sinf(wx * 0.02f + 1.3f) + 6 * sinf(wx * 0.07f));
+                int len = 20 + (int)(h % 26);
+                for (int k = 0; k < len; k += 2)
+                {
+                    int sx = x + (int)(3.0f * sinf(steps * 0.05f + k * 0.25f + i) * k / len);
+                    gfx_fill(sx, h2 - k, 2, 2, (k / 6) & 1 ? RGB565(60, 170, 90) : RGB565(40, 130, 70));
+                }
+            }
+            /* bulles qui montent */
+            for (int i = 0; i < 18; i++)
+            {
+                uint32_t h = hash(i * 31 + 5);
+                int sp = GFX_H - FL_HUD_H;
+                int y = GFX_H - (int)((h % sp) + steps * (0.5f + (h & 3) * 0.2f)) % sp;
+                int x = (int)((h >> 8) % 260) - 10 + (int)(3 * sinf(steps * 0.07f + i)) - (int)(cam_x * 0.3f) % 260;
+                x = ((x % 260) + 260) % 260 - 10;
+                gfx_disc(x, y, 1 + (int)(h & 1), RGB565(190, 230, 255));
+            }
+            break;
+        }
         case TH_NIGHT:
         default:
         {
@@ -458,6 +607,9 @@ static void draw_door(int x, int y, uint32_t steps)
     }
 }
 
+/* ordonnée à l'écran du haut de la carte (HUD moins la caméra verticale) */
+static int wy0 = FL_HUD_H;
+
 static void draw_tiles(const game_t *g)
 {
     int cam = (int)floorf(g->cam_x);
@@ -466,9 +618,10 @@ static void draw_tiles(const game_t *g)
     static const uint8_t qimg[4] = {TI_Q0, TI_Q1, TI_Q2, TI_Q1};
     int lava = (g->steps / 20) & 1;
 
-    for (int r = 0; r < FL_MAP_H; r++)
+    int r0 = (int)floorf(g->cam_y) / FL_TILE;
+    for (int r = r0; r <= r0 + FL_VIEW_H / FL_TILE && r < g->h; r++)
     {
-        int y = FL_HUD_H + r * FL_TILE;
+        int y = wy0 + r * FL_TILE;
         for (int c = c0; c <= c1; c++)
         {
             tile_t t = fs_tile(g, c, r);
@@ -509,7 +662,8 @@ static void draw_tiles(const game_t *g)
                 case T_QMULTI:   img = TI_BRICK; break;
                 case T_QGEM:
                 case T_QPOWER:
-                case T_QLIFE:    img = qimg[qframe]; break;
+                case T_QLIFE:
+                case T_QSTAR:    img = qimg[qframe]; break;
                 case T_USED:     img = TI_USED; break;
                 case T_PLANK:    img = TI_PLANK; break;
                 case T_SPIKE:    img = TI_SPIKE; break;
@@ -533,6 +687,93 @@ static void draw_tiles(const game_t *g)
                 case T_BLUE_OFF: img = TI_BLUE_OFF; break;
                 case T_WARP:     img = TI_WARP; break;
                 case T_GATE:     img = TI_GATE; break;
+                case T_PIPE_TL:  img = TI_PIPE_TL; break;
+                case T_PIPE_TR:  img = TI_PIPE_TR; break;
+                case T_PIPE_L:   img = TI_PIPE_L; break;
+                case T_PIPE_R:   img = TI_PIPE_R; break;
+                case T_CANNON:   img = TI_CANNON; break;
+                case T_TRAMP:
+                {
+                    /* une suite de 'j' forme une seule toile, qui s'enfonce toute entière */
+                    int lt = fs_tile(g, c - 1, r) == T_TRAMP, rt = fs_tile(g, c + 1, r) == T_TRAMP;
+                    int down = 0;
+                    if (g->tramp_anim > 0 && g->tramp_row == r)
+                    {
+                        int a = c < g->tramp_col ? c : g->tramp_col, b = c < g->tramp_col ? g->tramp_col : c;
+                        down = 1;
+                        for (int k = a; k <= b; k++)
+                            if (fs_tile(g, k, r) != T_TRAMP)
+                                down = 0;
+                    }
+                    if (!lt && !rt)
+                        img = down ? TI_TRAMP_DOWN : TI_TRAMP;
+                    else
+                        img = (!lt ? TI_TRAMP_L : !rt ? TI_TRAMP_R : TI_TRAMP_M) + down;
+                }
+                    break;
+                case T_CLOUD:
+                    blit_tile(TI_CLOUD, x, yo + (int)(1.5f * sinf(g->steps * 0.05f + c * 0.7f)));
+                    break;
+                case T_FCLOUD:
+                {
+                    /* tremble quand il va se dissiper */
+                    int shake = 0;
+                    for (int i = 0; i < FL_NB_FCLOUD; i++)
+                        if (g->fcloud[i].timer > 0 && g->fcloud[i].col == c && g->fcloud[i].row == r)
+                            shake = ((g->steps / 2) & 1) ? 1 : -1;
+                    blit_tile(TI_FCLOUD, x + shake, yo + (int)(1.5f * sinf(g->steps * 0.05f + c * 0.7f)));
+                    break;
+                }
+                case T_CRUMBLE:
+                {
+                    /* tremble avant de s'effondrer */
+                    int shake = 0;
+                    for (int i = 0; i < FL_NB_FCLOUD; i++)
+                        if (g->fcloud[i].timer > 0 && g->fcloud[i].col == c && g->fcloud[i].row == r)
+                            shake = ((g->steps / 2) & 1) ? 1 : -1;
+                    blit_tile(TI_CRUMBLE, x + shake, yo);
+                    break;
+                }
+                case T_FAN:
+                {
+                    img = ((g->steps / 3) & 1) ? TI_FAN1 : TI_FAN0;
+                    /* filets de vent qui montent */
+                    for (int k = 0; k < 4; k++)
+                    {
+                        int wy = yo - (int)((g->steps * 2 + k * 23) % (FL_TILE * 6));
+                        if (wy > FL_HUD_H)
+                            gfx_fill(x + 2 + k * 4, wy, 1, 5, RGB565(230, 240, 255));
+                    }
+                    break;
+                }
+                case T_CONV_R:
+                case T_CONV_L:
+                {
+                    int f = (int)((g->steps / 4) & 3);
+                    img = TI_CONV0 + (t == T_CONV_R ? 3 - f : f);
+                    break;
+                }
+                case T_SPIKE_T:
+                {
+                    uint32_t ph = FL_SPIKE_PHASE(g->steps, c);
+                    img = ph < 70 ? TI_SPIKE : (ph < 80 || ph >= 150) ? TI_SPIKE_HALF : TI_SPIKE_IN;
+                    break;
+                }
+                case T_BLINK_A:
+                case T_BLINK_B:
+                    /* clignote juste avant de disparaître */
+                    if (FL_BLINK_WARN(FL_BLINK_PH(g->steps), t == T_BLINK_A) && ((g->steps / 4) & 1))
+                        img = t == T_BLINK_A ? TI_BLINK_A_OFF : TI_BLINK_B_OFF;
+                    else
+                        img = t == T_BLINK_A ? TI_BLINK_A : TI_BLINK_B;
+                    break;
+                case T_BLINK_A_OFF: img = TI_BLINK_A_OFF; break;
+                case T_BLINK_B_OFF: img = TI_BLINK_B_OFF; break;
+                case T_FCLOUD_OFF:
+                    /* pointillés : il va revenir */
+                    for (int i = 1; i < FL_TILE; i += 4)
+                        gfx_fill(x + i, yo + 4, 2, 1, RGB565(255, 200, 230));
+                    break;
                 case T_STAR:
                 {
                     int bob = (int)(2 * sinf(g->steps * 0.06f + c));
@@ -572,7 +813,7 @@ static void draw_tiles(const game_t *g)
 static void ent_sprite(const ent_t *e, const art_t *a, int cam, int flip)
 {
     int x = (int)floorf(e->x) + e->w / 2 - a->w / 2 - cam;
-    int y = (int)floorf(e->y) + e->h - a->h + FL_HUD_H;
+    int y = (int)floorf(e->y) + e->h - a->h + wy0;
     fa_draw(a, x, y, flip);
 }
 
@@ -585,7 +826,7 @@ static void draw_ent(const game_t *g, const ent_t *e, int cam)
     switch (e->type)
     {
         case E_SLIME:
-            ent_sprite(e, &fa_slime[e->state == ES_SQUASHED ? 2 : f2], cam, flip);
+            ent_sprite(e, &fa_slime[e->state == ES_SQUASHED ? 2 : !e->on_ground && e->state == ES_ALIVE ? 3 : f2], cam, flip);
             break;
         case E_HEDGEHOG:
             ent_sprite(e, &fa_hedgehog[f2], cam, flip);
@@ -624,13 +865,96 @@ static void draw_ent(const game_t *g, const ent_t *e, int cam)
         case E_ACORN:
             ent_sprite(e, &fa_acorn, cam, 0);
             break;
+        case E_CRUSHER:
+            ent_sprite(e, &fa_crusher[e->state == ES_SWOOP || e->state == ES_SHELL], cam, 0);
+            break;
+        case E_FIREBAR:
+            for (int k = 1; k <= 4; k++)
+            {
+                int fx = (int)floorf(e->x + cosf(e->vx) * (k * 8 - 2)) - cam;
+                int fy = (int)floorf(e->y + sinf(e->vx) * (k * 8 - 2)) + wy0;
+                fa_draw(&fa_flame[((g->steps / 4) + k) & 1], fx - 4, fy - 4, 0);
+            }
+            break;
+        case E_LAVABALL:
+            if (e->state != ES_WAIT)
+            {
+                ent_sprite(e, &fa_lavaball[(g->steps / 5) & 1], cam, e->vy > 0 ? 2 : 0);
+                if (e->vy < 0 && (g->steps & 2))   /* traînée */
+                    gfx_fill((int)floorf(e->x) + 4 - cam, (int)floorf(e->y) + e->h + wy0, 4, 3, RGB565(255, 150, 40));
+            }
+            break;
+        case E_GHOST:
+        {
+            ent_t tmp = *e;
+            tmp.y += 2.0f * sinf(g->steps * 0.08f);
+            ent_sprite(&tmp, &fa_ghost[e->state == ES_WAIT], cam, (e->dir > 0 ? 1 : 0) | (flip & 2));
+            break;
+        }
+        case E_FROG:
+            ent_sprite(e, &fa_frog[!e->on_ground], cam, (e->dir > 0 ? 1 : 0) | (flip & 2));
+            break;
+        case E_FISH:
+            ent_sprite(e, &fa_fish[(g->steps / 10) & 1], cam, (e->dir > 0 ? 1 : 0) | (flip & 2));
+            break;
+        case E_JELLY:
+            /* se contracte en montant */
+            ent_sprite(e, &fa_jelly[cosf(e->timer * 0.035f) > 0.3f], cam, flip & 2);
+            break;
+        case E_STORM:
+            ent_sprite(e, &fa_storm[e->state == ES_WAIT && ((g->steps / 3) & 1)], cam, flip & 2);
+            break;
+        case E_BOLT:
+            if ((g->steps / 2) & 1)
+                ent_sprite(e, &fa_bolt, cam, 0);
+            else
+                ent_sprite(e, &fa_bolt, cam, 1);
+            break;
+        case E_ROCKET:
+        {
+            ent_sprite(e, &fa_rocket, cam, flip);
+            if (e->state != ES_FALLING)
+            {
+                /* flamme du réacteur */
+                int fx = e->dir > 0 ? (int)floorf(e->x) - 4 - cam : (int)floorf(e->x) + e->w + 1 - cam;
+                int fy = (int)floorf(e->y) + wy0 + 3;
+                int len = 3 + (int)((g->steps / 2) & 1);
+                gfx_fill(e->dir > 0 ? fx - len + 4 : fx, fy, len, 4, RGB565(255, 150, 40));
+                gfx_fill(e->dir > 0 ? fx + 2 : fx, fy + 1, 2, 2, RGB565(255, 240, 160));
+            }
+            break;
+        }
+        case E_PLANT:
+        {
+            /* tournée vers Filou, bouche qui claque ; le tuyau la cache en partie */
+            const art_t *a = &fa_plant[(g->steps / 12) & 1];
+            int pflip = (g->p.x + g->p.w / 2 < e->x + e->w / 2) ? 1 : 0;
+            if (e->state == ES_FALLING)
+                pflip |= 2;
+            fa_draw(a, (int)floorf(e->x) + e->w / 2 - 8 - cam, (int)floorf(e->y) + wy0, pflip);
+            break;
+        }
+        case E_SUPER:
+        {
+            /* étoile arc-en-ciel : ses couleurs tournent */
+            uint16_t sy = fa_lut['Y'], sq = fa_lut['q'], sQ = fa_lut['Q'];
+            int hue = (int)(g->steps * 18);
+            fa_lut['Y'] = fa_hue(hue, 110, 255);
+            fa_lut['q'] = fa_hue(hue, 40, 190);
+            fa_lut['Q'] = fa_hue(hue, 200, 255);
+            ent_sprite(e, &fa_star, cam, 0);
+            fa_lut['Y'] = sy;
+            fa_lut['q'] = sq;
+            fa_lut['Q'] = sQ;
+            break;
+        }
         case E_BOSS:
         {
             if (e->state == ES_WAIT && ((g->steps / 3) & 1))
             {
                 /* sonné : clignote en blanc */
                 int x = (int)floorf(e->x) + e->w / 2 - 16 - cam;
-                int y = (int)floorf(e->y) + e->h - 32 + FL_HUD_H;
+                int y = (int)floorf(e->y) + e->h - 32 + wy0;
                 fa_draw_flat(&fa_boss[2], x, y, flip, C_WHITE);
             }
             else if (e->state == ES_WAIT || e->state == ES_FALLING)
@@ -641,7 +965,7 @@ static void draw_ent(const game_t *g, const ent_t *e, int cam)
             {
                 /* points de vie au-dessus de sa tête */
                 int bx = (int)floorf(e->x) + e->w / 2 - cam - g->boss_max * 4;
-                int by = (int)floorf(e->y) + FL_HUD_H - 14;
+                int by = (int)floorf(e->y) + wy0 - 14;
                 for (int i = 0; i < g->boss_max; i++)
                     gfx_fill(bx + i * 8, by, 6, 4, i < g->boss_hp ? RGB565(255, 80, 80) : RGB565(70, 50, 70));
             }
@@ -653,7 +977,7 @@ static void draw_ent(const game_t *g, const ent_t *e, int cam)
         case E_PLAT_H:
         case E_PLAT_V:
             for (int i = 0; i < 3; i++)
-                fa_draw(&fa_plat, (int)floorf(e->x) + i * 16 - cam, (int)floorf(e->y) + FL_HUD_H, 0);
+                fa_draw(&fa_plat, (int)floorf(e->x) + i * 16 - cam, (int)floorf(e->y) + wy0, 0);
             break;
         default:
             break;
@@ -670,10 +994,10 @@ static const art_t *player_art(const game_t *g, int *form_out)
     if (p->grow > 0 && ((p->grow / 4) & 1))
         form = form == FORM_SMALL ? FORM_BIG : FORM_SMALL;
     *form_out = form;
-    const art_t *set = form == FORM_SMALL ? fa_player_small : fa_player_big;
+    const art_t *set = fa_player(g->skin, form != FORM_SMALL);
 
     if (g->state == GS_DYING)
-        return &fa_player_small[PF_DEAD];
+        return &fa_player(g->skin, 0)[PF_DEAD];
     if (p->pound == 2)
         return &set[form == FORM_SMALL ? PF_JUMP : PF_CROUCH];
     if (p->pound == 1 || p->wall)
@@ -694,6 +1018,45 @@ static const art_t *player_art(const game_t *g, int *form_out)
     return &set[PF_STAND];
 }
 
+/* Dessin agrandi d'un facteur num / den (plus proche voisin), retourné si flip */
+static void draw_frac(const art_t *a, int x, int y, int flip, int num, int den)
+{
+    int dw = a->w * num / den, dh = a->h * num / den;
+    for (int j = 0; j < dh; j++)
+    {
+        int yy = y + j;
+        if (yy < 0 || yy >= GFX_H)
+            continue;
+        int sj = (j * den + den / 2) / num;
+        if (flip & 2)
+            sj = a->h - 1 - sj;
+        const char *row = a->pix + sj * a->w;
+        uint16_t *dst = gfx_fb[yy];
+        for (int i = 0; i < dw; i++)
+        {
+            int xx = x + i;
+            if (xx < 0 || xx >= GFX_W)
+                continue;
+            int si = (i * den + den / 2) / num;
+            char c = row[(flip & 1) ? a->w - 1 - si : si];
+            if (c != '.' && c != ' ')
+                dst[xx] = fa_lut[(uint8_t)c & 127];
+        }
+    }
+}
+
+/* Petite étincelle en croix de rayon s */
+static void sparkle(int x, int y, int s, uint16_t c)
+{
+    gfx_fill(x - s, y, 2 * s + 1, 1, c);
+    gfx_fill(x, y - s, 1, 2 * s + 1, c);
+    if (s >= 2)
+        gfx_fill(x - 1, y - 1, 3, 3, c);
+}
+
+#define PLAYER_NUM 5   /* Filou est dessiné à 5/4 de la taille de ses dessins */
+#define PLAYER_DEN 4
+
 static void draw_player(const game_t *g, int cam)
 {
     const player_t *p = &g->p;
@@ -704,39 +1067,136 @@ static void draw_player(const game_t *g, int cam)
     int form;
     const art_t *a = player_art(g, &form);
     int flip = p->dir < 0 ? 1 : 0;
+    int colors = p->form;
     if (g->state == GS_DYING)
     {
         flip |= 2;
-        form = FORM_SMALL;
+        form = colors = FORM_SMALL;
     }
     if (p->pound == 1)
         flip ^= (p->pound_t / 3) & 1;   /* tourne sur lui-même */
     else if (p->wall)
         flip = p->wall > 0 ? 1 : 0;     /* dos au mur */
-    fa_set_player_colors(form == FORM_SMALL && p->form == FORM_FIRE ? FORM_FIRE : form);
+    uint32_t t = g->steps;
+    int star = p->star > 0 && g->state != GS_DYING;
+    fa_set_player_colors(colors, g->skin);
+    if (star && (p->star > 120 || ((p->star / 8) & 1)))
+        fa_set_player_rainbow((int)(t * (p->star > 120 ? 24 : 8)));   /* ralentit avant la fin */
+    else if (colors == FORM_FIRE)
+    {
+        /* écharpe de flammes qui vacille */
+        static const uint16_t flame[4] = {
+            RGB565(255, 120, 20), RGB565(255, 180, 40), RGB565(255, 90, 20), RGB565(255, 220, 90)};
+        fa_lut['b'] = flame[(t / 3) & 3];
+        fa_lut['B'] = ((t / 5) & 1) ? RGB565(200, 30, 20) : RGB565(230, 60, 20);
+    }
+
     int cx = (int)floorf(p->x) + p->w / 2 - cam;
-    int feet = (int)floorf(p->y) + p->h + FL_HUD_H;
+    int feet = (int)floorf(p->y) + p->h + wy0;
+    int top;   /* haut du dessin, pour les effets */
     /* géant : dessin doublé ; il clignote en petit avant de rétrécir */
     if (p->giant > 0 && !(p->giant < 120 && ((p->giant / 6) & 1)))
     {
-        if (form == FORM_SMALL)
-            a = &fa_player_big[a - fa_player_small];
+        if (a >= fa_player(g->skin, 0) && a < fa_player(g->skin, 0) + PF_NB)
+            a = &fa_player(g->skin, 1)[a - fa_player(g->skin, 0)];
         draw_scaled(a, cx - a->w, feet - a->h * 2, flip & 1, 2);
+        top = feet - a->h * 2;
     }
     else
-        fa_draw(a, cx - 8, feet - a->h, flip);
-    fa_set_player_colors(FORM_SMALL);
+    {
+        int dw = a->w * PLAYER_NUM / PLAYER_DEN, dh = a->h * PLAYER_NUM / PLAYER_DEN;
+        draw_frac(a, cx - dw / 2, feet - dh, flip, PLAYER_NUM, PLAYER_DEN);
+        top = feet - dh;
+    }
+    fa_set_player_colors(FORM_SMALL, SKIN_FOX);
+    if (g->state == GS_DYING)
+        return;
+    int mid = (top + feet) / 2, half = (feet - top) / 2;
+
+    /* étoile : étincelles arc-en-ciel qui tournent autour de lui */
+    if (star)
+    {
+        int n = p->star > 120 ? 4 : 2;
+        for (int k = 0; k < n; k++)
+        {
+            float ang = t * 0.16f + k * (6.2831853f / n);
+            int sx = cx + (int)((half + 6) * cosf(ang));
+            int sy = mid + (int)((half + 4) * sinf(ang));
+            sparkle(sx, sy, ((t + k * 5) / 4) & 1 ? 2 : 1, fa_hue((int)(t * 12 + k * 90), 150, 255));
+        }
+        /* traînée de paillettes derrière lui */
+        if (fabsf(p->vx) > 0.5f || !p->on_ground)
+            for (int k = 1; k <= 3; k++)
+            {
+                uint32_t h = hash((t / 2) * 7 + k);
+                int px = cx - (int)(p->vx * k * 4) + (int)(h % 9) - 4;
+                int py = mid - (int)(p->vy * k * 3) + (int)((h >> 8) % (2 * half + 1)) - half;
+                gfx_fill(px, py, 2, 2, fa_hue((int)(t * 12 + k * 60), 180, 255));
+            }
+    }
+    /* feu : braises qui s'élèvent de sa fourrure */
+    else if (p->form == FORM_FIRE)
+    {
+        for (int k = 0; k < 3; k++)
+        {
+            uint32_t life = (t + k * 13) % 36;
+            uint32_t h = hash((t + k * 13) / 36 * 3 + k);
+            int ex = cx + (int)(h % 15) - 7 + (int)(2 * sinf((t + k * 20) * 0.25f));
+            int ey = mid - (int)life;
+            uint16_t c = life < 12 ? RGB565(255, 230, 120) : life < 24 ? RGB565(255, 140, 30) : RGB565(200, 40, 20);
+            int sz = life < 18 ? 2 : 1;
+            gfx_fill(ex, ey, sz, sz, c);
+        }
+    }
+    /* dino d'or : il scintille sans cesse */
+    else if (g->skin == SKIN_GOLD && (t % 30) < 8)
+    {
+        uint32_t h = hash(t / 30 + 7);
+        int sx = cx + (int)(h % 13) - 6, sy = top + 4 + (int)((h >> 8) % (2 * half - 6 > 1 ? 2 * half - 6 : 1));
+        sparkle(sx, sy, (t % 30) < 4 ? 1 : 2, RGB565(255, 255, 220));
+    }
+    /* grand : un éclat brille de temps en temps sur sa fourrure */
+    else if (p->form == FORM_BIG && (t % 90) < 8)
+    {
+        uint32_t h = hash(t / 90);
+        int sx = cx + (int)(h % 11) - 5, sy = top + 6 + (int)((h >> 8) % (2 * half - 8 > 1 ? 2 * half - 8 : 1));
+        sparkle(sx, sy, (t % 90) < 4 ? 1 : 2, C_WHITE);
+    }
+
+    /* transformation (baie, piment, étoile, gland) : anneau d'étincelles */
+    int ring = p->grow > 0 ? p->grow : (p->star > FL_STAR_STEPS - 40 ? p->star - (FL_STAR_STEPS - 40) : 0);
+    if (ring > 0 && p->inv == 0)
+    {
+        int r = (40 - ring) + half / 2;
+        uint16_t c = star ? fa_hue((int)(t * 20), 150, 255)
+                   : p->giant ? RGB565(255, 230, 90)
+                   : p->form == FORM_FIRE ? RGB565(255, 150, 40)
+                   : RGB565(255, 110, 160);
+        for (int k = 0; k < 8; k++)
+        {
+            float ang = k * 0.785398f + ring * 0.05f;
+            sparkle(cx + (int)(r * cosf(ang)), mid + (int)(r * sinf(ang)), ring > 20 ? 2 : 1,
+                    (k & 1) ? C_WHITE : c);
+        }
+    }
+}
+
+static int menu_skin = SKIN_FOX;
+
+void fd_set_skin(int skin)
+{
+    menu_skin = skin;
 }
 
 void fd_player_sprite(int x, int y, int form, int dir, int frame, int scale)
 {
-    const art_t *a = form == FORM_SMALL ? &fa_player_small[frame] : &fa_player_big[frame];
-    fa_set_player_colors(form);
+    const art_t *a = &fa_player(menu_skin, form != FORM_SMALL)[frame];
+    fa_set_player_colors(form, menu_skin);
     if (scale <= 1)
         fa_draw(a, x - a->w / 2, y - a->h, dir < 0);
     else
         draw_scaled(a, x - a->w * scale / 2, y - a->h * scale, dir < 0, scale);
-    fa_set_player_colors(FORM_SMALL);
+    fa_set_player_colors(FORM_SMALL, SKIN_FOX);
 }
 
 /* ---- Particules ----------------------------------------------------------------------- */
@@ -746,7 +1206,7 @@ static void draw_parts(const game_t *g, int cam)
     for (int i = 0; i < FL_NB_PART; i++)
     {
         const part_t *q = &g->parts[i];
-        int x = (int)q->x - cam, y = (int)q->y + FL_HUD_H;
+        int x = (int)q->x - cam, y = (int)q->y + wy0;
         switch (q->type)
         {
             case P_DEBRIS:
@@ -788,14 +1248,50 @@ static void draw_parts(const game_t *g, int cam)
 
 /* ---- Scène et bandeau -------------------------------------------------------------------- */
 
+/* Cases d'eau : voile bleu par-dessus tout ce qui est dedans, surface claire qui ondule */
+static void draw_water(const game_t *g, int cam)
+{
+    int c0 = cam / FL_TILE, c1 = (cam + FL_VIEW_W) / FL_TILE;
+    int r0 = (int)floorf(g->cam_y) / FL_TILE;
+    for (int r = r0; r <= r0 + FL_VIEW_H / FL_TILE && r < g->h; r++)
+        for (int c = c0; c <= c1; c++)
+        {
+            if (fs_tile(g, c, r) != T_WATER)
+                continue;
+            int x = c * FL_TILE - cam, y = wy0 + r * FL_TILE;
+            int top = y < FL_HUD_H ? FL_HUD_H : y;
+            gfx_fill_blend(x, top, FL_TILE, y + FL_TILE - top, RGB565(40, 130, 230), 12);
+            if (fs_tile(g, c, r - 1) != T_WATER && y >= FL_HUD_H)
+                for (int i = 0; i < FL_TILE; i++)
+                {
+                    int wy = y + (int)(1.5f + 1.5f * sinf((c * FL_TILE + i) * 0.4f + g->steps * 0.12f));
+                    gfx_fill_blend(x + i, wy, 1, 2, RGB565(220, 245, 255), 20);
+                }
+        }
+}
+
 void fd_scene(const game_t *g)
 {
     int cam = (int)floorf(g->cam_x);
+    wy0 = FL_HUD_H - (int)floorf(g->cam_y);
     fd_background(g->theme, g->cam_x, g->steps);
+    if (g->h > FL_MAP_H)
+    {
+        /* niveau vertical : le décor descend quand Filou monte (le haut du ciel s'étire) */
+        int k = (int)((g->h * FL_TILE - FL_VIEW_H - g->cam_y) * 0.2f);
+        if (k > GFX_H - FL_HUD_H - 40)
+            k = GFX_H - FL_HUD_H - 40;
+        if (k > 0)
+        {
+            memmove(gfx_fb[FL_HUD_H + k], gfx_fb[FL_HUD_H], sizeof gfx_fb[0] * (size_t)(GFX_H - FL_HUD_H - k));
+            for (int y = FL_HUD_H + 1; y < FL_HUD_H + k; y++)
+                memcpy(gfx_fb[y], gfx_fb[FL_HUD_H], sizeof gfx_fb[0]);
+        }
+    }
 
     /* les bonus qui sortent d'un bloc passent derrière lui */
     for (int i = 0; i < g->nb_ent; i++)
-        if (g->e[i].type != E_NONE && g->e[i].state == ES_EMERGE)
+        if (g->e[i].type != E_NONE && (g->e[i].state == ES_EMERGE || g->e[i].type == E_PLANT))
             draw_ent(g, &g->e[i], cam);
     if (g->state == GS_WARP)
         draw_player(g, cam);   /* il s'enfonce dans le terrier : derrière la case */
@@ -803,7 +1299,7 @@ void fd_scene(const game_t *g)
     for (int i = 0; i < g->nb_ent; i++)
     {
         const ent_t *e = &g->e[i];
-        if (e->type == E_NONE || e->state == ES_EMERGE)
+        if (e->type == E_NONE || e->state == ES_EMERGE || e->type == E_PLANT)
             continue;
         if (e->x + e->w < cam - 16 || e->x > cam + FL_VIEW_W + 16)
             continue;
@@ -812,6 +1308,8 @@ void fd_scene(const game_t *g)
     if (g->state != GS_WARP)
         draw_player(g, cam);
     draw_parts(g, cam);
+    if (!(g->flags & LF_WATER))
+        draw_water(g, cam);
 }
 
 static void hud_value(int x, int y, const char *label, const char *value, uint16_t col)
@@ -830,7 +1328,8 @@ void fd_hud(const game_t *g)
     hud_value(6, 3, "SCORE", buf, C_ACCENT);
 
     fa_draw(&fa_gem[0], 100, 12, 0);
-    snprintf(buf, sizeof buf, "%02d", g->gems);
+    unsigned long total = (unsigned long)g->bank + (unsigned long)(g->gems > 0 ? g->gems : 0);
+    snprintf(buf, sizeof buf, "%02lu", total);
     for (int k = 0; k < FL_NB_STARS; k++)
     {
         int sx = 104 + k * 11;
@@ -839,7 +1338,7 @@ void fd_hud(const game_t *g)
         else
             fa_draw_flat(&fa_star_small, sx, 2, 0, (g->stars_saved & (1u << k)) ? RGB565(150, 160, 210) : RGB565(60, 54, 96));
     }
-    gfx_text(118, 14, buf, 2, C_WHITE, RGB565(130, 236, 255), C_OUT);
+    gfx_text(118, total >= 1000 ? 18 : 14, buf, total >= 1000 ? 1 : 2, C_WHITE, RGB565(130, 236, 255), C_OUT);
 
     snprintf(buf, sizeof buf, "%d", g->lives);
     hud_value(160, 3, "VIES", buf, RGB565(255, 150, 190));
@@ -868,7 +1367,7 @@ static void ground_strip(int theme, float cam_x)
     }
 }
 
-void fd_title(uint32_t ms, uint32_t best, int easy)
+void fd_title(uint32_t ms, uint32_t best, int easy, int choice, uint32_t bank)
 {
     char buf[24];
     float cam = ms * 0.06f;
@@ -879,28 +1378,150 @@ void fd_title(uint32_t ms, uint32_t best, int easy)
     gfx_text_center(GFX_W / 2, 44, "FILOU", 6, C_FOX_T, C_FOX_B, C_OUT);
     gfx_text_center(GFX_W / 2, 104, "LE RENARD", 2, C_WHITE, RGB565(150, 220, 255), C_OUT);
 
-    /* Filou court sur place */
+    /* Filou court sur place, avec son costume */
     static const uint8_t cycle[4] = {PF_RUN1, PF_RUN2, PF_RUN3, PF_RUN2};
     int frame = cycle[(ms / 90) & 3];
     fd_player_sprite(GFX_W / 2, GFX_H - 3 * FL_TILE, FORM_BIG, 1, frame, 3);
 
-    if ((ms / 500) & 1)
-        gfx_text_center(GFX_W / 2, 160, "APPUIE SUR A", 2, C_WHITE, C_ACCENT, C_OUT);
+    /* menu : jouer / boutique */
+    static const char *const items[2] = {"JOUER", "BOUTIQUE"};
+    for (int i = 0; i < 2; i++)
+    {
+        int y = 142 + i * 24;
+        if (i == choice)
+        {
+            gfx_fill_blend(48, y - 4, GFX_W - 96, 24, C_PANEL, 20);
+            gfx_frame(48, y - 4, GFX_W - 96, 24, ((ms / 300) & 1) ? C_ACCENT : C_WHITE);
+            gfx_text_center(GFX_W / 2, y, items[i], 2, C_WHITE, C_ACCENT, C_OUT);
+        }
+        else
+            gfx_text_center(GFX_W / 2, y, items[i], 2, C_LIGHT, C_DIM, C_OUT);
+    }
+    /* diamants en banque en haut à gauche */
+    fa_draw(&fa_gem[(ms / 150) % 4], 4, 6, 0);
+    snprintf(buf, sizeof buf, "%lu", (unsigned long)bank);
+    gfx_text(22, 6, buf, 2, C_WHITE, RGB565(130, 236, 255), C_OUT);
     if (easy)
-        gfx_text_center(GFX_W / 2, 186, "FACILE", 2, C_EASY, C_EASY, C_OUT);
+        gfx_text_center(GFX_W / 2, 190, "FACILE", 1, C_EASY, C_EASY, C_OUT);
     else
     {
         snprintf(buf, sizeof buf, "RECORD %06lu", (unsigned long)(best == 0xFFFFFFFFUL ? 0 : best));
-        gfx_text_center(GFX_W / 2, 188, buf, 1, C_WHITE, C_LIGHT, C_OUT);
+        gfx_text_center(GFX_W / 2, 190, buf, 1, C_WHITE, C_LIGHT, C_OUT);
+    }
+}
+
+void fd_shop(int sel, uint32_t bank, int extra_lives, int start_form, uint32_t owned, int worn,
+             const char *msg, uint32_t ms)
+{
+    static const char *const names[IT_NB] = {
+        "VIE +1", "FRAISE", "PIMENT", "RENARD", "LION", "DINO", "DINO D'OR"};
+    static const uint32_t prices[IT_NB] = {
+        FL_PRICE_LIFE, FL_PRICE_BERRY, FL_PRICE_CHILI, 0, FL_PRICE_LION, FL_PRICE_DINO, 0};
+    char buf[24];
+    fa_set_theme(TH_MEADOW);   /* couleurs fixes des icônes */
+    cur_theme = -1;            /* fa_lut a pu changer : refaire le cache au prochain fond */
+    gfx_vgradient(0, 0, GFX_W, GFX_H, RGB565(40, 26, 70), RGB565(16, 10, 34));
+    gfx_text(10, 10, "BOUTIQUE", 3, C_FOX_T, C_FOX_B, C_OUT);
+    fa_draw(&fa_gem[(ms / 150) % 4], 10, 40, 0);
+    snprintf(buf, sizeof buf, "%lu", (unsigned long)bank);
+    gfx_text(30, 40, buf, 2, C_WHITE, RGB565(130, 236, 255), C_OUT);
+
+    /* aperçu en haut à droite : le costume choisi, ou ce que l'article donne */
+    int pskin = sel >= IT_FOX ? sel - IT_FOX : worn;
+    int pform = sel == IT_BERRY ? FORM_BIG : sel == IT_CHILI ? FORM_FIRE : FORM_BIG;
+    static const uint8_t cycle[4] = {PF_RUN1, PF_RUN2, PF_RUN3, PF_RUN2};
+    int saved = menu_skin;
+    menu_skin = pskin;
+    gfx_fill_blend(176, 4, 60, 60, C_PANEL, 18);
+    fd_player_sprite(206, 60, pform, 1, cycle[(ms / 100) & 3], 2);
+    menu_skin = saved;
+
+    for (int i = 0; i < IT_NB; i++)
+    {
+        int y = 74 + i * 28;
+        int on = i == sel;
+        if (on)
+        {
+            gfx_fill_blend(4, y - 5, GFX_W - 8, 26, RGB565(90, 70, 170), 20);
+            gfx_frame(4, y - 5, GFX_W - 8, 26, ((ms / 300) & 1) ? C_ACCENT : C_WHITE);
+        }
+        /* icône */
+        if (i == IT_LIFE)       fa_draw(&fa_heart, 10, y - 1, 0);
+        else if (i == IT_BERRY) fa_draw(&fa_berry, 10, y - 1, 0);
+        else if (i == IT_CHILI) fa_draw(&fa_chili, 10, y - 1, 0);
+        else
+        {
+            int sk = i - IT_FOX;
+            fa_set_player_colors(FORM_SMALL, sk);
+            fa_draw(&fa_player(sk, 0)[PF_STAND], 10, y - 4, 0);
+            fa_set_player_colors(FORM_SMALL, SKIN_FOX);
+        }
+        gfx_text(34, y, names[i], 2, C_WHITE, on ? C_ACCENT : C_LIGHT, C_OUT);
+
+        /* à droite : prix ou état */
+        const char *state = NULL;
+        uint16_t sc = C_EASY;
+        if (i == IT_LIFE && extra_lives > 0)
+        {
+            snprintf(buf, sizeof buf, "x%d", extra_lives);
+            gfx_text(34 + gfx_text_width(names[i], 2) + 6, y + 4, buf, 1, C_EASY, C_EASY, C_OUT);
+        }
+        if (i == IT_BERRY && start_form == 1)          state = "PRETE";
+        else if (i == IT_CHILI && start_form == 2)     state = "PRET";
+        else if (i >= IT_FOX)
+        {
+            int sk = i - IT_FOX;
+            if (sk == worn)                           state = "PORTE";
+            else if (owned & (1u << sk))              { state = "CHOISIR"; sc = C_WHITE; }
+            else if (sk == SKIN_GOLD)                 { state = "BLOQUE"; sc = C_DIM; }
+        }
+        if (state)
+            gfx_text(GFX_W - 10 - gfx_text_width(state, 1), y + 4, state, 1, sc, sc, C_OUT);
+        else if (prices[i])
+        {
+            snprintf(buf, sizeof buf, "%lu", (unsigned long)prices[i]);
+            int w = gfx_text_width(buf, 1);
+            uint16_t pc = bank >= prices[i] ? RGB565(130, 236, 255) : RGB565(255, 110, 110);
+            gfx_text(GFX_W - 10 - w, y + 4, buf, 1, C_WHITE, pc, C_OUT);
+            fa_draw(&fa_gem[0], GFX_W - 28 - w, y - 1, 0);
+        }
+    }
+    if (msg)
+        gfx_text_center(GFX_W / 2, 274, msg, 2, C_WHITE, C_ACCENT, C_OUT);
+    gfx_text_center(GFX_W / 2, 302, "A : ACHETER   B : RETOUR", 1, C_WHITE, C_LIGHT, C_OUT);
+}
+
+void fd_world_bonus(int world, int amount, uint32_t ms)
+{
+    char buf[24];
+    fd_background(fl_levels[world * FL_PER_WORLD].theme, ms * 0.04f, ms * 60 / 1000);
+    gfx_fill_blend(0, 70, GFX_W, 150, C_PANEL, 18);
+    snprintf(buf, sizeof buf, "MONDE %d", world + 1);
+    gfx_text_center(GFX_W / 2, 82, buf, 2, C_WHITE, C_LIGHT, C_OUT);
+    gfx_text_center(GFX_W / 2, 108, "TOUTES LES", 2, C_FOX_T, C_FOX_B, C_OUT);
+    gfx_text_center(GFX_W / 2, 130, "ETOILES !", 3, C_FOX_T, C_FOX_B, C_OUT);
+    snprintf(buf, sizeof buf, "+%d", amount);
+    int w = gfx_text_width(buf, 3) + 20;
+    fa_draw(&fa_gem[(ms / 120) % 4], GFX_W / 2 - w / 2, 176, 0);
+    gfx_text(GFX_W / 2 - w / 2 + 20, 172, buf, 3, C_WHITE, RGB565(130, 236, 255), C_OUT);
+    /* pluie de diamants */
+    for (int i = 0; i < 14; i++)
+    {
+        int x = (int)((i * 61 + 13) % GFX_W);
+        int y = (int)((ms / 8 + i * 47) % (GFX_H + 20)) - 20;
+        fa_draw(&fa_gem[(ms / 120 + i) % 4], x, y, 0);
     }
 }
 
 void fd_level_label(int level, char *buf)
 {
-    buf[0] = (char)('1' + level / FL_PER_WORLD);
-    buf[1] = '-';
-    buf[2] = (char)('1' + level % FL_PER_WORLD);
-    buf[3] = 0;
+    int w = level / FL_PER_WORLD + 1, n = 0;
+    if (w >= 10)
+        buf[n++] = (char)('0' + w / 10);
+    buf[n++] = (char)('0' + w % 10);
+    buf[n++] = '-';
+    buf[n++] = (char)('1' + level % FL_PER_WORLD);
+    buf[n] = 0;
 }
 
 static void star_row(int cx, int y, uint8_t stars)
@@ -1016,7 +1637,7 @@ void fd_game_over(uint32_t score, uint32_t best, int record, int easy, uint32_t 
     fd_player_sprite(GFX_W / 2, 250, FORM_SMALL, 1, PF_STAND, 2);
 }
 
-void fd_ending(uint32_t score, uint32_t best, int record, int easy, uint32_t ms)
+void fd_ending(uint32_t score, uint32_t best, int record, int easy, uint32_t ms, int gold_new)
 {
     float cam = ms * 0.03f;
     fd_background(TH_NIGHT, cam, ms * 60 / 1000);
@@ -1030,5 +1651,16 @@ void fd_ending(uint32_t score, uint32_t best, int record, int easy, uint32_t ms)
         int y = (int)((ms / 12 + i * 41) % (GFX_H + 20)) - 20;
         fa_draw(&fa_gem[(ms / 120 + i) % 4], x, y, 0);
     }
-    fd_player_sprite(GFX_W / 2, 300, FORM_FIRE, 1, ((ms / 400) & 1) ? PF_JUMP : PF_STAND, 2);
+    if (gold_new)
+    {
+        /* le dino d'or vient d'être gagné : on le montre */
+        if ((ms / 300) & 1)
+            gfx_text_center(GFX_W / 2, 206, "DINO D'OR DEBLOQUE !", 1, C_WHITE, C_ACCENT, C_OUT);
+        int saved = menu_skin;
+        menu_skin = SKIN_GOLD;
+        fd_player_sprite(GFX_W / 2, 300, FORM_BIG, 1, ((ms / 400) & 1) ? PF_JUMP : PF_STAND, 2);
+        menu_skin = saved;
+    }
+    else
+        fd_player_sprite(GFX_W / 2, 300, FORM_FIRE, 1, ((ms / 400) & 1) ? PF_JUMP : PF_STAND, 2);
 }

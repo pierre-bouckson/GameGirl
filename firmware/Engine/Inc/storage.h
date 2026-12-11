@@ -31,10 +31,18 @@ typedef enum {
     STORAGE_BEST_KART_T2,   /* obsolète (Turbo Kart, Dunes Dorées) : ne plus utiliser */
     STORAGE_BEST_FILOU,     /* Filou, meilleur score */
     STORAGE_FILOU_LEVEL,    /* obsolète (Filou à 6 niveaux), repris par STORAGE_FILOU_PROGRESS */
-    STORAGE_FILOU_PROGRESS, /* Filou, dernier niveau débloqué sur 32 (0 = 1-1) */
+    STORAGE_FILOU_PROGRESS, /* obsolète (Filou à 8 mondes), repris par STORAGE_FILOU_PROGRESS2 */
     STORAGE_FILOU_STARS1,   /* Filou, 1re étoile de chaque niveau : bit n = niveau n, inversé */
     STORAGE_FILOU_STARS2,   /* (inversé pour qu'un mot plein ne se confonde pas avec STORAGE_EMPTY) */
     STORAGE_FILOU_STARS3,
+    STORAGE_FILOU_STARS4,   /* Filou à 11 mondes : étoiles des niveaux numérotés 32..63 */
+    STORAGE_FILOU_STARS5,
+    STORAGE_FILOU_STARS6,
+    STORAGE_FILOU_PROGRESS2, /* Filou à 11 mondes, dernier niveau débloqué sur 44 ; remplace PROGRESS */
+    STORAGE_FILOU_GEMS,     /* Filou, diamants en banque (monnaie de la boutique) */
+    STORAGE_FILOU_START,    /* Filou, achats pour la prochaine partie : bits 0-3 vies en plus, 4-5 forme */
+    STORAGE_FILOU_SKINS,    /* Filou, bits 0-7 costumes possédés, bits 8-11 costume porté */
+    STORAGE_FILOU_WBONUS,   /* Filou, bit n = bonus des étoiles du monde n déjà donné */
     /* Numéro fixe, le même sur toutes les branches : les clés ajoutées
      * ailleurs se placent avant lui sans le décaler (elles doivent rester < 24) */
     STORAGE_VOLUME = 24,    /* volume du buzzer 0..3 (0 = muet), remplace STORAGE_MUTE */
