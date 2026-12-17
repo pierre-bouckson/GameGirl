@@ -85,6 +85,23 @@ void display_draw_string(uint16_t x, uint16_t y, const char *str, uint16_t fg, u
   }
 }
 
+void display_blit(const uint16_t *frame)
+{
+#if DISPLAY_ROTATE_180
+  /* Rotation de 180° = image lue à l'envers. Par mots de 32 bits : deux pixels
+   * à la fois, échangés dans le mot (vu de la SDRAM, c'est 2x moins d'accès) */
+  const uint32_t *src = (const uint32_t *)frame;
+  uint32_t *dst = (uint32_t *)back_buffer + FB_PIXELS / 2 - 1;
+  for (uint32_t i = 0; i < FB_PIXELS / 2; i++)
+  {
+    uint32_t v = src[i];
+    *dst-- = (v >> 16) | (v << 16);
+  }
+#else
+  memcpy(back_buffer, frame, FB_PIXELS * 2);
+#endif
+}
+
 void display_swap_nopoll(void)
 {
   HAL_LTDC_SetAddress_NoReload(&hltdc, (uint32_t)back_buffer, 0);

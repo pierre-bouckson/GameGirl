@@ -79,7 +79,8 @@ static void migrate(void)
     if (FLASH_SIZE_KB < 2048)
         return;   /* lire la banque 2 absente provoquerait une faute */
     for (uint32_t k = 0; k < STORAGE_NB_KEYS; k++)
-        cache[k] = *(volatile uint32_t *)old_addr[k];
+        if (old_addr[k] != 0)   /* clé ajoutée après l'ancien format : rien à reprendre */
+            cache[k] = *(volatile uint32_t *)old_addr[k];
 }
 
 static void load(void)

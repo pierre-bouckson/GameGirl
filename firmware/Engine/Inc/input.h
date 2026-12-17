@@ -66,6 +66,11 @@ int joy_rebound_y(void);
 
 bool new_selection();
 
+/* Boutons tenus (actifs hauts) : A = PA0, B = PE2. bouton_b() configure PE2 en
+ * entrée au premier appel (PE2 n'est pas dans le .ioc). */
+bool button_a(void);
+bool button_b(void);
+
 /* Applique la courbe exponentielle à une valeur ADC brute (0..4095) : même
  * centre et mêmes extrêmes, mais plus de précision sur les petits mouvements. */
 uint16_t joy_expo(uint16_t raw);
