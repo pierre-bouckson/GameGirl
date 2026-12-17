@@ -184,7 +184,7 @@ static int save_id(int level)
 
 /* Mode test : tous les niveaux ouverts et au moins FILOU_TEST_GEMS diamants.
  * Remettre à 0 avant de livrer. */
-#define FILOU_TEST      1
+#define FILOU_TEST      0
 #define FILOU_TEST_GEMS 10000
 
 static int unlocked_levels(void)
