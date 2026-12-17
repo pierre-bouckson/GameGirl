@@ -184,6 +184,18 @@ SECTIONS
     _eccmram = .;       /* create a global symbol at ccmram end */
   } >CCMRAM AT> FLASH
 
+  /* Variables non initialisées en CCM-RAM (64 Ko, accès CPU seulement, pas de
+   * DMA) : __attribute__((section(".ccmbss"))), macro CCM_BSS de gfx.h.
+   * NOLOAD : rien en flash, et le démarrage ne les met pas à zéro, le code
+   * doit les initialiser avant usage. */
+  .ccmbss (NOLOAD) :
+  {
+    . = ALIGN(4);
+    *(.ccmbss)
+    *(.ccmbss*)
+    . = ALIGN(4);
+  } >CCMRAM
+
 
   /* Uninitialized data section */
   . = ALIGN(4);

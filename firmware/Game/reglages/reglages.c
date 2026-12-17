@@ -9,6 +9,7 @@
 #include "battery.h"
 #include "easy.h"
 #include "reglages.h"
+#include "secret.h"
 
 extern volatile uint8_t button_pressed;
 
@@ -27,7 +28,7 @@ extern volatile uint8_t button_pressed;
 #define COLOR_CURSOR    RGB565(210, 80, 215)
 
 /* Réglages choisis avec le joystick haut / bas, dans l'ordre de l'écran */
-typedef enum { ITEM_LIGHT, ITEM_SOUND, ITEM_EASY, ITEM_COUNT } item_t;
+typedef enum { ITEM_LIGHT, ITEM_SOUND, ITEM_EASY, ITEM_CODE, ITEM_COUNT } item_t;
 
 static item_t cursor = ITEM_LIGHT;
 
@@ -86,31 +87,35 @@ static void draw_screen(void)
 
     /* Luminosité */
     uint8_t level = backlight_get();
-    draw_label(6, "LUMINOSITE", ITEM_LIGHT);
-    draw_bar(8, level * BAR_LEN / BACKLIGHT_MAX, COLOR_SUN);
+    draw_label(5, "LUMINOSITE", ITEM_LIGHT);
+    draw_bar(7, level * BAR_LEN / BACKLIGHT_MAX, COLOR_SUN);
     snprintf(line, sizeof line, "%c  %2u / %u  %c",
              (level > BACKLIGHT_MIN) ? '<' : ' ', level, BACKLIGHT_MAX,
              (level < BACKLIGHT_MAX) ? '>' : ' ');
-    draw_centered(10, line, COLOR_WHITE);
+    draw_centered(9, line, COLOR_WHITE);
 
     /* Son : volume 0 (coupé) à BUZZER_VOLUME_MAX */
     uint8_t vol = buzzer_volume();
-    draw_label(13, "SON", ITEM_SOUND);
+    draw_label(11, "SON", ITEM_SOUND);
     if (vol == 0)
-        draw_centered(15, "  COUPE  >", COLOR_RED);
+        draw_centered(13, "  COUPE  >", COLOR_RED);
     else
     {
         static const char *const names[BUZZER_VOLUME_MAX + 1] = {"", "FAIBLE", "MOYEN", "FORT"};
         snprintf(line, sizeof line, "< %s %c", names[vol], vol < BUZZER_VOLUME_MAX ? '>' : ' ');
-        draw_centered(15, line, COLOR_SOUND_ON);
+        draw_centered(13, line, COLOR_SOUND_ON);
     }
 
     /* Mode facile */
-    draw_label(18, "MODE FACILE", ITEM_EASY);
+    draw_label(15, "MODE FACILE", ITEM_EASY);
     if (easy_mode())
-        draw_centered(20, "< OUI >", EASY_COLOR);
+        draw_centered(17, "< OUI >", EASY_COLOR);
     else
-        draw_centered(20, "< NON >", COLOR_LABEL);
+        draw_centered(17, "< NON >", COLOR_LABEL);
+
+    /* Code PIN : ne dit pas à quoi il sert */
+    draw_label(19, "CODE PIN", ITEM_CODE);
+    draw_centered(21, "< SAISIR >", COLOR_LABEL);
 
     /* Batterie */
     uint16_t mv = battery_mv();
@@ -181,6 +186,11 @@ void menu_reglages(void)
                 if (v >= 0 && v <= BUZZER_VOLUME_MAX)
                     buzzer_set_volume((uint8_t)v);
                 buzzer_play(SND_SELECT);   /* bip d'essai au nouveau volume */
+            }
+            else if (cursor == ITEM_CODE)
+            {
+                buzzer_play(SND_SELECT);
+                menu_secret();
             }
             else
             {

@@ -6,7 +6,9 @@
 #include "pong.h"
 #include "tetris.h"
 #include "flappy.h"
+#include "filou.h"
 #include "reglages.h"
+#include "secret.h"
 #include "battery.h"
 #include "backlight.h"
 #include "buzzer.h"
@@ -27,11 +29,12 @@ static const uint16_t title_gradient[TITLE_LETTER_H] = {
     RGB565(180, 80, 240), RGB565(150, 80, 255)};
 
 /* Couleur de chaque jeu, dans l'ordre de game_id_t */
-static const uint16_t tile_accent[TILE_COUNT] = {
+static const uint16_t tile_accent[GAME_COUNT] = {
     RGB565(80, 220, 100), RGB565(80, 200, 255),    /* Snake, Pong */
     RGB565(255, 160, 60), RGB565(255, 215, 60),    /* 2048, Puissance4 */
     RGB565(180, 120, 255), RGB565(60, 220, 230),   /* Rocket, Tetris */
-    RGB565(255, 120, 80), RGB565(200, 200, 215)};  /* Flappy, Réglages */
+    RGB565(255, 120, 80), RGB565(255, 150, 40),    /* Flappy, Filou */
+    RGB565(200, 200, 215)};                        /* Réglages */
 
 /* Texte de batterie affiché au dernier print_menu(), pour ne redessiner que s'il change */
 static char battery_text[8] = "";
@@ -39,9 +42,15 @@ static char battery_text[8] = "";
 /* Appels de menu_tick() entre deux mesures de batterie (boucle du menu = 100 ms) */
 #define BATTERY_TICKS 20
 
-/* Tuile sélectionnée : rangée 0..3 et colonne 0..1 (la rangée 3 n'a qu'une tuile) */
+/* Tuile sélectionnée : rangée et colonne 0..1 (avec Filou, la dernière rangée
+ * n'a qu'une tuile) */
 static uint8_t sel_row = 0;
 static uint8_t sel_col = 0;
+
+static const menu_layout_t *layout(void)
+{
+    return filou_unlocked() ? &menu_avec_filou : &menu_base;
+}
 
 typedef struct
 {
@@ -75,9 +84,9 @@ static cell_t icon_cell(char c)
 }
 
 /* Case (row, col) dans une tuile : style selon bord / icône / nom et sélection */
-static cell_t tile_cell(char c, uint8_t tile, uint8_t in_r, uint8_t in_c, uint8_t selected)
+static cell_t tile_cell(char c, uint8_t game_id, uint8_t in_r, uint8_t in_c, uint8_t selected)
 {
-    uint16_t accent = tile_accent[tile];
+    uint16_t accent = tile_accent[game_id];
     uint8_t border = (in_r == 0 || in_r == TILE_H - 1 || in_c == 0 || in_c == TILE_W - 1);
 
     if (border)
@@ -97,25 +106,40 @@ static cell_t tile_cell(char c, uint8_t tile, uint8_t in_r, uint8_t in_c, uint8_
 }
 
 /* Retourne la tuile qui contient (row, col) et la position dedans, ou -1 */
-static int8_t find_tile(uint8_t row, uint8_t col, uint8_t *in_r, uint8_t *in_c)
+static int8_t find_tile(const menu_layout_t *l, uint8_t row, uint8_t col, uint8_t *in_r, uint8_t *in_c)
 {
-    for (uint8_t t = 0; t < TILE_COUNT; t++)
+    for (uint8_t t = 0; t < l->nb_tiles; t++)
     {
-        if (row >= tile_pos[t].row && row < tile_pos[t].row + TILE_H &&
-            col >= tile_pos[t].col && col < tile_pos[t].col + TILE_W)
+        const tile_t *p = &l->tiles[t];
+        if (row >= p->row && row < p->row + TILE_H &&
+            col >= p->col && col < p->col + TILE_W)
         {
-            *in_r = row - tile_pos[t].row;
-            *in_c = col - tile_pos[t].col;
+            *in_r = row - p->row;
+            *in_c = col - p->col;
             return t;
         }
     }
     return -1;
 }
 
-static uint8_t selected_tile(void)
+static uint8_t selected_tile(const menu_layout_t *l)
 {
     uint8_t tile = sel_row * 2 + sel_col;
-    return (tile < TILE_COUNT) ? tile : TILE_COUNT - 1;
+    return (tile < l->nb_tiles) ? tile : l->nb_tiles - 1;
+}
+
+/* Place la sélection sur la tuile d'un jeu (sans effet s'il est caché) */
+static void select_game(game_id_t id)
+{
+    const menu_layout_t *l = layout();
+    for (uint8_t t = 0; t < l->nb_tiles; t++)
+    {
+        if (l->tiles[t].game == id)
+        {
+            sel_row = t / 2;
+            sel_col = t % 2;
+        }
+    }
 }
 
 /* Texte (" 87% " ou " USB ") et couleur du pourcentage de batterie */
@@ -154,7 +178,7 @@ void menu_tick(void)
 void menu_move(joy_mv_t mv)
 {
     /* Avec l'orientation du joystick, X = -1 descend d'une rangée, Y = 1 va à droite */
-    uint8_t last_row = (TILE_COUNT - 1) / 2;
+    uint8_t last_row = (layout()->nb_tiles - 1) / 2;
 
     if (mv.x == -1 && sel_row < last_row)
         sel_row++;
@@ -166,13 +190,14 @@ void menu_move(joy_mv_t mv)
 
 void print_menu(void)
 {
-    uint8_t sel = selected_tile();
+    const menu_layout_t *l = layout();
+    uint8_t sel = selected_tile(l);
 
     for (uint8_t row = 0; row < MENU_ROWS; row++)
     {
         for (uint8_t col = 0; col < MENU_COLS; col++)
         {
-            char c = menu[row][col];
+            char c = l->grid[row][col];
             cell_t cell = {c, COLOR_WHITE, COLOR_BLACK};
             uint8_t in_r, in_c;
             int8_t tile;
@@ -188,13 +213,13 @@ void print_menu(void)
                     cell = (cell_t){' ', COLOR_BLACK,
                                     title_gradient[(row - TITLE_FIRST_ROW) % (TITLE_LETTER_H + 1)]};
             }
-            else if (row == HINT_ROW)
+            else if (row == l->hint_row)
             {
                 cell.fg = COLOR_TEXT_DIM;
             }
-            else if ((tile = find_tile(row, col, &in_r, &in_c)) >= 0)
+            else if ((tile = find_tile(l, row, col, &in_r, &in_c)) >= 0)
             {
-                cell = tile_cell(c, tile, in_r, in_c, tile == sel);
+                cell = tile_cell(c, l->tiles[tile].game, in_r, in_c, tile == sel);
             }
 
             display_draw_char(col * FONT_W, row * FONT_H, cell.c, cell.fg, cell.bg);
@@ -217,8 +242,9 @@ void print_menu(void)
 void start_game(void)
 {
     void (*entry)(void) = NULL;
+    const menu_layout_t *l = layout();
 
-    switch (selected_tile())
+    switch (l->tiles[selected_tile(l)].game)
     {
         case GAME_PUISSANCE4: entry = menu_puissance4; break;
         case GAME_ROCKET:     entry = menu_rocket;     break;
@@ -227,12 +253,17 @@ void start_game(void)
         case GAME_PONG:       entry = menu_pong;       break;
         case GAME_TETRIS:     entry = menu_tetris;     break;
         case GAME_FLAPPY:     entry = menu_flappy;     break;
+        case GAME_FILOU:      entry = menu_filou;      break;
         case GAME_REGLAGES:   entry = menu_reglages;   break;
         default:              return;   /* pas encore de jeu */
     }
 
     /* Revient à la fin du jeu, ou tout de suite sur appui de START */
     game_run(entry);
+
+    /* Le code PIN vient de montrer ou de cacher Filou : les tuiles ont bougé */
+    if (layout() != l)
+        select_game(filou_unlocked() ? GAME_FILOU : GAME_REGLAGES);
 
     buzzer_play(SND_BACK);
     backlight_save();     /* START depuis les réglages : sans effet si rien n'a changé */
