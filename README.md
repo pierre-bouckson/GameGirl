@@ -1,55 +1,61 @@
 # GameGirl
 
-## Intro
-I create this gamegirl for my nieces & for my personnal pleasure
+Une console de jeu portable faite maison, **cadeau de Noël pour mes nièces**. Tout est fait pour l'occasion : le circuit imprimé, le boîtier imprimé en 3D (avec le prénom de chacune gravé sur la façade) et les jeux.
 
-## What
+## Jouer
 
-## Game
+| Commande | Dans le menu | Dans un jeu |
+|---|---|---|
+| Joystick | choisir un jeu | se déplacer |
+| **A** | lancer le jeu | action du jeu (sauter, tourner, accélérer…) |
+| **START** | - | revenir au menu à tout moment |
 
-- pong
-- snake
-- 2048
-- tetris
-- rocket
-- puissance 4
-- casse briques
-- demineur
-- morpion
-- space invaders
+Les jeux : Puissance 4, Rocket, 2048, Snake, Pong, Tetris, Flappy Bird, et un jeu caché.
 
-## Features
+L'écran **Réglages** permet de changer la luminosité, le volume et le **mode facile**, qui simplifie chaque jeu pour les plus petites. Les réglages et les records restent en mémoire quand la console est éteinte.
 
-- STM32F429ZIT6
-- 2.4" QVGA TFT LCD 
-- Joystick
-- 2 button 
-- 1 start button
-- 1 buzzer
-- EPROM (see if that neccesary)
-- 3D printed case
-- Lithium-ion
-- USB type C charge 
+Après 5 minutes sans y toucher, la console se met en veille : appuyer sur **A** la rallume. Elle se recharge en USB-C.
 
-## Display pipeline
+### Débloquer Filou, le jeu caché
 
-The framebuffer (240×320, RGB565, 150 KB) lives in the external SDRAM at `0xD0000000` (FMC bank 2).
+> **Attention, spoiler !** Le code est **`2165`**.
 
+1. Dans le menu, ouvrir **Réglages**, descendre sur **CODE PIN** et pousser le joystick sur le côté.
+2. Haut / bas change le chiffre, gauche / droite change de position.
+3. Valider avec **A** : « FILOU EST DEBLOQUE ! » s'affiche et *Filou le renard* apparaît dans le menu.
+
+Retaper le même code cache Filou de nouveau. Le code se change dans `firmware/Game/reglages/secret.h` (`SECRET_PIN`).
+
+## Comment ça marche
+
+- **Processeur** : un STM32F429 (ARM Cortex-M4 à 128 MHz), programmé en C, sans système d'exploitation.
+- **Écran** : 2,4 pouces, 240 × 320 pixels. Le jeu dessine une image dans une mémoire externe (SDRAM) pendant que le processeur envoie la précédente à l'écran tout seul, puis les deux sont échangées : l'image ne scintille pas.
+- **Commandes** : un joystick analogique, les boutons A, B, START et SELECT, et un buzzer pour les sons.
+- **Alimentation** : une batterie lithium rechargeable en USB-C. La console prévient quand la batterie est faible et s'éteint avant de l'abîmer.
+- **Sauvegardes** : réglages, records et progression sont dans une zone réservée de la mémoire flash, conservée quand on met les jeux à jour.
+
+| Dossier | Contenu |
+|---|---|
+| `firmware/` | le code : `Engine/` (écran, son, batterie, sauvegardes…) et `Game/` (un dossier par jeu) |
+| `PCB/` | le circuit imprimé (KiCad) |
+| `boitier/` | le boîtier à imprimer en 3D et son [guide de montage](boitier/README.md) |
+
+## Installer le programme
+
+Il faut `arm-none-eabi-gcc`, `make`, OpenOCD et une sonde ST-LINK branchée sur le connecteur SWD (J3). La console doit être allumée et réveillée.
+
+```sh
+cd firmware
+make          # compile
+make flash    # envoie le programme dans la console
 ```
-          writes                        reads (DMA)
-  CPU  ────────────►  SDRAM  ◄────────────  LTDC  ──── parallel RGB ───►  ILI9341
-                  (0xD0000000)                        (pixels, ~60 Hz)    (screen)
-        via FMC                via FMC
-                                            SPI5 ──── config only ─────►  ILI9341
+
+## Remettre la mémoire à zéro
+
+À faire par exemple avant d'offrir la console. Cette commande efface **définitivement** tous les records, les réglages et la progression de Filou, et le cache de nouveau. Les jeux restent installés.
+
+```sh
+openocd -f board/stm32f429disc1.cfg -c "init; reset halt; flash erase_sector 0 11 11; reset run; exit"
 ```
 
-- **CPU** draws pixels into the framebuffer in SDRAM, through the FMC.
-- **LTDC** has its own DMA: it continuously reads the SDRAM line by line, with no CPU involvement.
-- It pushes the pixels to the screen over the **parallel RGB bus** (R/G/B, HSYNC, VSYNC, DOTCLK).
-- **ILI9341** just displays what it receives; it never reads memory itself.
-- **SPI5** is only used once in `ili9341_Init()` to configure the panel (RGB mode, orientation…). No pixel goes through it.
-
-CPU and LTDC share the FMC bandwidth. The LTDC needs about 9 MB/s (240 × 320 × 2 bytes × 60 Hz) out of ~128 MB/s theoretical (16-bit SDRAM @ 64 MHz), so plenty is left for the CPU.
-
-Because the LTDC reads continuously while the CPU writes into the same buffer, a single buffer can cause tearing. The SDRAM leaves room for double buffering (2 × 150 KB).
-
+Si d'anciens records réapparaissent, la console a connu une vieille version du programme, qui les rangeait ailleurs (puces de 2 Mo seulement). Relancer alors la commande en ajoutant `flash erase_sector 0 17 23;` avant `reset run`.
