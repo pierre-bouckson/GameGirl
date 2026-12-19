@@ -103,7 +103,7 @@ static const rk_seg_t fournaise[] = {
     {360, 162,  76, RK_FREE,   0, C},
     {240, 120, 110, RK_FREE,   0, 0},
     {1000,120, 216, RK_SPIN,   4, 0},
-    {1100,120, 160, RK_GATE,   4, C},
+    {1300,120, 160, RK_GATE,   4, C},
     {760, 120, 216, RK_ISLAND, 98, C},
     {1000,120, 216, RK_HOLE,   3, 0},
     {300, 120, 100, RK_FREE,   0, 0},
@@ -112,9 +112,9 @@ static const rk_seg_t fournaise[] = {
 #define SECTOR(name, segs, speed, rough) {name, segs, sizeof(segs) / sizeof(segs[0]), speed, rough}
 
 const rk_sector_t rk_sectors[RK_SECTORS] = {
-    SECTOR("NEBULEUSE", nebuleuse, 150, 3),
-    SECTOR("CANYON",    canyon,    160, 3),
-    SECTOR("GLACE",     glace,     172, 2),
-    SECTOR("STATION",   station,   180, 0),
-    SECTOR("FOURNAISE", fournaise, 190, 3),
+    SECTOR("NEBULEUSE", nebuleuse, 180, 3),
+    SECTOR("CANYON",    canyon,    192, 3),
+    SECTOR("GLACE",     glace,     206, 2),
+    SECTOR("STATION",   station,   216, 0),
+    SECTOR("FOURNAISE", fournaise, 228, 3),
 };
