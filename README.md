@@ -1,61 +1,67 @@
 # GameGirl
 
-Une console de jeu portable faite maison, **cadeau de Noël pour mes nièces**. Tout est fait pour l'occasion : le circuit imprimé, le boîtier imprimé en 3D (avec le prénom de chacune gravé sur la façade) et les jeux.
+A homemade handheld game console, built as a **Christmas gift for my nieces**. Everything was made for the occasion: the circuit board, the 3D-printed case (with each girl's name engraved on the front) and the games.
 
-## Jouer
+<p align="center">
+  <img src="images/pcb_front.png" alt="Front of the GameGirl board: screen, joystick and buttons" width="45%">
+  <img src="images/pcb_back.png" alt="Back of the GameGirl board: processor, memory, USB-C and battery connector" width="45%">
+</p>
+<p align="center"><em>The board without its case: front (screen, joystick, buttons) and back (processor, memory, USB-C).</em></p>
 
-| Commande | Dans le menu | Dans un jeu |
+## Playing
+
+| Control | In the menu | In a game |
 |---|---|---|
-| Joystick | choisir un jeu | se déplacer |
-| **A** | lancer le jeu | action du jeu (sauter, tourner, accélérer…) |
-| **START** | - | revenir au menu à tout moment |
+| Joystick | choose a game | move |
+| **A** | start the game | game action (jump, rotate, speed up...) |
+| **START** | - | go back to the menu at any time |
 
-Les jeux : Puissance 4, Rocket, 2048, Snake, Pong, Tetris, Flappy Bird, et un jeu caché.
+The games: Connect 4, Rocket, 2048, Snake, Pong, Tetris, Flappy Bird, and a hidden one.
 
-L'écran **Réglages** permet de changer la luminosité, le volume et le **mode facile**, qui simplifie chaque jeu pour les plus petites. Les réglages et les records restent en mémoire quand la console est éteinte.
+The settings screen (**Réglages**; the console's interface is in French) changes the brightness, the volume and the **easy mode**, which simplifies every game for the youngest players. Settings and high scores are kept when the console is turned off.
 
-Après 5 minutes sans y toucher, la console se met en veille : appuyer sur **A** la rallume. Elle se recharge en USB-C.
+After 5 minutes without any input, the console goes to sleep: press **A** to wake it up. It charges over USB-C.
 
-### Débloquer Filou, le jeu caché
+### Unlocking Filou, the hidden game
 
-> **Attention, spoiler !** Le code est **`2165`**.
+> **Spoiler alert!** The code is **`2165`**.
 
-1. Dans le menu, ouvrir **Réglages**, descendre sur **CODE PIN** et pousser le joystick sur le côté.
-2. Haut / bas change le chiffre, gauche / droite change de position.
-3. Valider avec **A** : « FILOU EST DEBLOQUE ! » s'affiche et *Filou le renard* apparaît dans le menu.
+1. In the menu, open **Réglages**, move down to **CODE PIN** and push the joystick sideways.
+2. Up / down changes the digit, left / right changes the position.
+3. Confirm with **A**: "FILOU EST DEBLOQUE !" is displayed and *Filou le renard* (Filou the fox) appears in the menu.
 
-Retaper le même code cache Filou de nouveau. Le code se change dans `firmware/Game/reglages/secret.h` (`SECRET_PIN`).
+Entering the same code again hides Filou. The code can be changed in `firmware/Game/reglages/secret.h` (`SECRET_PIN`).
 
-## Comment ça marche
+## How it works
 
-- **Processeur** : un STM32F429 (ARM Cortex-M4 à 128 MHz), programmé en C, sans système d'exploitation.
-- **Écran** : 2,4 pouces, 240 × 320 pixels. Le jeu dessine une image dans une mémoire externe (SDRAM) pendant que le processeur envoie la précédente à l'écran tout seul, puis les deux sont échangées : l'image ne scintille pas.
-- **Commandes** : un joystick analogique, les boutons A, B, START et SELECT, et un buzzer pour les sons.
-- **Alimentation** : une batterie lithium rechargeable en USB-C. La console prévient quand la batterie est faible et s'éteint avant de l'abîmer.
-- **Sauvegardes** : réglages, records et progression sont dans une zone réservée de la mémoire flash, conservée quand on met les jeux à jour.
+- **Processor**: an STM32F429 (ARM Cortex-M4 at 128 MHz), programmed in C with no operating system.
+- **Screen**: 2.4 inches, 240 × 320 pixels. The game draws one image in an external memory (SDRAM) while the processor's display controller sends the previous one to the screen on its own, then the two are swapped, so the picture does not flicker.
+- **Controls**: an analog joystick, the A, B, START and SELECT buttons, and a buzzer for the sound.
+- **Power**: a lithium battery, rechargeable over USB-C. The console warns when the battery is low and goes to sleep before it gets damaged.
+- **Saves**: settings, high scores and progress live in a reserved area of the flash memory, which is kept when the games are updated.
 
-| Dossier | Contenu |
+| Folder | Contents |
 |---|---|
-| `firmware/` | le code : `Engine/` (écran, son, batterie, sauvegardes…) et `Game/` (un dossier par jeu) |
-| `PCB/` | le circuit imprimé (KiCad) |
-| `boitier/` | le boîtier à imprimer en 3D et son [guide de montage](boitier/README.md) |
+| `firmware/` | the code: `Engine/` (display, sound, battery, saves...) and `Game/` (one folder per game) |
+| `PCB/` | the circuit board (KiCad) |
+| `boitier/` | the 3D-printed case and its [assembly guide](boitier/README.md) (in French) |
 
-## Installer le programme
+## Installing the firmware
 
-Il faut `arm-none-eabi-gcc`, `make`, OpenOCD et une sonde ST-LINK branchée sur le connecteur SWD (J3). La console doit être allumée et réveillée.
+You need `arm-none-eabi-gcc`, `make`, OpenOCD and an ST-LINK probe connected to the SWD header (J3). The console must be switched on and awake.
 
 ```sh
 cd firmware
-make          # compile
-make flash    # envoie le programme dans la console
+make          # build
+make flash    # send the program to the console
 ```
 
-## Remettre la mémoire à zéro
+## Resetting the memory
 
-À faire par exemple avant d'offrir la console. Cette commande efface **définitivement** tous les records, les réglages et la progression de Filou, et le cache de nouveau. Les jeux restent installés.
+Useful before giving the console away, for example. This command **permanently** erases all high scores, settings and Filou progress, and hides Filou again. The games stay installed.
 
 ```sh
 openocd -f board/stm32f429disc1.cfg -c "init; reset halt; flash erase_sector 0 11 11; reset run; exit"
 ```
 
-Si d'anciens records réapparaissent, la console a connu une vieille version du programme, qui les rangeait ailleurs (puces de 2 Mo seulement). Relancer alors la commande en ajoutant `flash erase_sector 0 17 23;` avant `reset run`.
+If old high scores come back, the console once ran an early version of the firmware that stored them elsewhere (2 MB chips only). Run the command again with `flash erase_sector 0 17 23;` added before `reset run`.
