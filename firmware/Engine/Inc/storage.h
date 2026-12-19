@@ -47,6 +47,7 @@ typedef enum {
      * ailleurs se placent avant lui sans le décaler (elles doivent rester < 24) */
     STORAGE_VOLUME = 24,    /* volume du buzzer 0..3 (0 = muet), remplace STORAGE_MUTE */
     STORAGE_FILOU_UNLOCK = 25, /* 1 = Filou visible dans le menu (code PIN des réglages) ; numéro fixe aussi */
+    STORAGE_BEST_ROCKET = 26,  /* Rocket Space, meilleur score */
     STORAGE_NB_KEYS
 } storage_key_t;
 
