@@ -16,7 +16,7 @@ A homemade handheld game console, built as a **Christmas gift for my nieces**. E
 | **A** | start the game | game action (jump, rotate, speed up...) |
 | **START** | - | go back to the menu at any time |
 
-The games: Connect 4, Rocket, 2048, Snake, Pong, Tetris, Flappy Bird, and a hidden one.
+The games: Connect 4, Rocket, 2048, Snake, Pong, Tetris, Flappy Bird, a brick breaker (*Briques*, 20 levels including 4 bosses), Pac-Man (4 mazes), and a hidden one.
 
 The settings screen (**Réglages**; the console's interface is in French) changes the brightness, the volume and the **easy mode**, which simplifies every game for the youngest players. Settings and high scores are kept when the console is turned off.
 
@@ -31,6 +31,50 @@ After 5 minutes without any input, the console goes to sleep: press **A** to wak
 3. Confirm with **A**: "FILOU EST DEBLOQUE !" is displayed and *Filou le renard* (Filou the fox) appears in the menu.
 
 Entering the same code again hides Filou. The code can be changed in `firmware/Game/reglages/secret.h` (`SECRET_PIN`).
+
+## Battery
+
+The battery is a 1000 mAh, 3.7 V lithium battery (LiPo 503450).
+
+### Charging
+
+Plug in a USB-C cable. Two lights at the back, near the USB-C port, show the state:
+
+| Light | Meaning |
+|---|---|
+| Red | charging |
+| Green | full |
+
+**Charging stops by itself when the battery is full**, so there is no need to rush to unplug it. If the console stays plugged in, the charger only tops the battery up when it has dropped a little.
+
+- A full charge takes about 2 hours.
+- The console charges switched on or off, and can be used while charging.
+- While plugged in, the screen shows `USB` instead of the percentage, even when the battery is full: only the green light tells you it is done.
+
+### Battery life
+
+These are estimates calculated from the components, not measurements:
+
+| State | Estimated battery life |
+|---|---|
+| Playing | about 3.5 to 6 hours (longer with a lower brightness) |
+| Asleep | about 1.5 to 4 days |
+| Switched off (side switch) | several months |
+
+Sleep is only a pause: the screen is dark, but the memory, the screen electronics and the joystick stay powered. **Use the side switch when you have finished playing.**
+
+At 10 %, the console displays "BATTERIE FAIBLE". When the battery is empty, it displays "BATTERIE VIDE" and goes to sleep. It still uses a little power at that point, so switch it off or charge it the same day.
+
+### Good habits
+
+- Lower the brightness in **Réglages** to play longer.
+- Use a USB charger rated 5 V / 1.5 A or more. A computer port may charge more slowly.
+- Charge it on a hard surface, at room temperature, with an adult around. Never under a pillow or blanket, in the sun, or below 0 °C: the board does not monitor the battery temperature.
+- Getting slightly warm while charging is normal. If it becomes too hot to hold, unplug it.
+- Do not leave it plugged in for weeks: staying at 100 % ages the battery.
+- Before storing it for a long time, charge it to about 50 %, switch it off with the side switch, and recharge it every 3 months or so.
+- If the battery swells, smells or is damaged, stop using and charging it, and take it to a battery recycling point. Do not put it in the bin.
+- When replacing it, use a 3.7 V LiPo **with a built-in protection circuit**, of at least 800 mAh, and check the + and - wires against the markings on the board: the plug's polarity is not standardised.
 
 ## How it works
 

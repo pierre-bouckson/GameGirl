@@ -6,6 +6,8 @@
 #include "pong.h"
 #include "tetris.h"
 #include "flappy.h"
+#include "briques.h"
+#include "pacman.h"
 #include "filou.h"
 #include "reglages.h"
 #include "secret.h"
@@ -33,7 +35,8 @@ static const uint16_t tile_accent[GAME_COUNT] = {
     RGB565(80, 220, 100), RGB565(80, 200, 255),    /* Snake, Pong */
     RGB565(255, 160, 60), RGB565(255, 215, 60),    /* 2048, Puissance4 */
     RGB565(180, 120, 255), RGB565(60, 220, 230),   /* Rocket, Tetris */
-    RGB565(255, 120, 80), RGB565(255, 150, 40),    /* Flappy, Filou */
+    RGB565(255, 120, 80), RGB565(255, 110, 180),   /* Flappy, Briques */
+    RGB565(255, 215, 60), RGB565(255, 150, 40),    /* Pacman, Filou */
     RGB565(200, 200, 215)};                        /* Réglages */
 
 /* Texte de batterie affiché au dernier print_menu(), pour ne redessiner que s'il change */
@@ -105,9 +108,11 @@ static cell_t tile_cell(char c, uint8_t game_id, uint8_t in_r, uint8_t in_c, uin
     return (cell_t){c, COLOR_WHITE, COLOR_BLACK};
 }
 
-/* Retourne la tuile qui contient (row, col) et la position dedans, ou -1 */
-static int8_t find_tile(const menu_layout_t *l, uint8_t row, uint8_t col, uint8_t *in_r, uint8_t *in_c)
+/* Retourne la tuile qui contient (row, col) et la position dedans, ou -1. Sur
+ * un cadre partagé par deux tuiles, la sélectionnée l'emporte */
+static int8_t find_tile(const menu_layout_t *l, uint8_t row, uint8_t col, uint8_t sel, uint8_t *in_r, uint8_t *in_c)
 {
+    int8_t found = -1;
     for (uint8_t t = 0; t < l->nb_tiles; t++)
     {
         const tile_t *p = &l->tiles[t];
@@ -116,10 +121,12 @@ static int8_t find_tile(const menu_layout_t *l, uint8_t row, uint8_t col, uint8_
         {
             *in_r = row - p->row;
             *in_c = col - p->col;
-            return t;
+            found = t;
+            if (t == sel)
+                break;
         }
     }
-    return -1;
+    return found;
 }
 
 static uint8_t selected_tile(const menu_layout_t *l)
@@ -217,7 +224,7 @@ void print_menu(void)
             {
                 cell.fg = COLOR_TEXT_DIM;
             }
-            else if ((tile = find_tile(l, row, col, &in_r, &in_c)) >= 0)
+            else if ((tile = find_tile(l, row, col, sel, &in_r, &in_c)) >= 0)
             {
                 cell = tile_cell(c, l->tiles[tile].game, in_r, in_c, tile == sel);
             }
@@ -253,6 +260,8 @@ void start_game(void)
         case GAME_PONG:       entry = menu_pong;       break;
         case GAME_TETRIS:     entry = menu_tetris;     break;
         case GAME_FLAPPY:     entry = menu_flappy;     break;
+        case GAME_BRIQUES:    entry = menu_briques;    break;
+        case GAME_PACMAN:     entry = menu_pacman;     break;
         case GAME_FILOU:      entry = menu_filou;      break;
         case GAME_REGLAGES:   entry = menu_reglages;   break;
         default:              return;   /* pas encore de jeu */

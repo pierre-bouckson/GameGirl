@@ -20,7 +20,8 @@
 #define EASY_ROW        0
 #define EASY_COL        2
 
-/* Tuiles des jeux : cadres de 12 x 5 cases, positions dans menu_layout_t */
+/* Tuiles des jeux : cadres de 12 x 5 cases, positions dans menu_layout_t. Deux
+ * rangées peuvent partager une ligne de cadre (menu avec Filou) */
 #define TILE_W          12
 #define TILE_H          5
 #define TILE_ICON_FIRST 1    /* lignes de l'icône, relatives à la tuile */
@@ -36,6 +37,8 @@ typedef enum
     GAME_ROCKET,
     GAME_TETRIS,
     GAME_FLAPPY,
+    GAME_BRIQUES,
+    GAME_PACMAN,
     GAME_FILOU,      /* caché tant que le code PIN n'a pas été tapé */
     GAME_REGLAGES,   /* pas un jeu : écran des réglages */
     GAME_COUNT
