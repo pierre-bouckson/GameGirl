@@ -16,7 +16,7 @@ A homemade handheld game console, built as a **Christmas gift for my nieces**. E
 | **A** | start the game | game action (jump, rotate, speed up...) |
 | **START** | - | go back to the menu at any time |
 
-The games: Connect 4, Rocket, 2048, Snake, Pong, Tetris, Flappy Bird, a brick breaker (*Briques*, 20 levels including 4 bosses), and a hidden one.
+The games: Connect 4, Rocket, 2048, Snake, Pong, Tetris, Flappy Bird, a brick breaker (*Briques*, 20 levels including 4 bosses), Pac-Man (4 mazes), and a hidden one.
 
 The settings screen (**Réglages**; the console's interface is in French) changes the brightness, the volume and the **easy mode**, which simplifies every game for the youngest players. Settings and high scores are kept when the console is turned off.
 

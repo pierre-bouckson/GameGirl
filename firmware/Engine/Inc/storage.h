@@ -50,6 +50,7 @@ typedef enum {
     STORAGE_BEST_ROCKET = 26,  /* Rocket Space, meilleur score */
     STORAGE_BEST_BRIQUES = 27, /* casse-brique, meilleur score */
     STORAGE_BRIQUES_LEVEL = 28, /* casse-brique, dernier niveau atteint (0 = le premier) */
+    STORAGE_BEST_PACMAN = 29,  /* Pacman, meilleur score */
     STORAGE_NB_KEYS
 } storage_key_t;
 
