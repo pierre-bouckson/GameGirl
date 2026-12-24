@@ -36,6 +36,7 @@ typedef enum
     GAME_ROCKET,
     GAME_TETRIS,
     GAME_FLAPPY,
+    GAME_BRIQUES,
     GAME_FILOU,      /* caché tant que le code PIN n'a pas été tapé */
     GAME_REGLAGES,   /* pas un jeu : écran des réglages */
     GAME_COUNT
