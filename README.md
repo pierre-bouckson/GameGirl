@@ -3,6 +3,12 @@
 A homemade handheld game console, built as a **Christmas gift for my nieces**. Everything was made for the occasion: the circuit board, the 3D-printed case (with each girl's name engraved on the front) and the games.
 
 <p align="center">
+  <img src="images/front.jpg" alt="A finished GameGirl held in one hand, showing the game menu" width="45%">
+  <img src="images/overview.jpg" alt="The four finished GameGirls side by side, switched on" width="45%">
+</p>
+<p align="center"><em>The finished console: front view, and the four consoles together.</em></p>
+
+<p align="center">
   <img src="images/pcb_front.png" alt="Front of the GameGirl board: screen, joystick and buttons" width="45%">
   <img src="images/pcb_back.png" alt="Back of the GameGirl board: processor, memory, USB-C and battery connector" width="45%">
 </p>
